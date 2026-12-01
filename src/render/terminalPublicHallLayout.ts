@@ -33,6 +33,19 @@ export function t1CheckInBanks(x:number,z:number,width:number,depth:number){
  }));
 }
 
+export function t1CheckInDesk(bank:{x:number;z:number},side:-1|1,station:number){
+ return {
+  x:bank.x+(station-(T1_PUBLIC_HALL.stationsPerFace-1)/2)*T1_PUBLIC_HALL.stationSpacing,
+  z:bank.z+side*2.48,
+ };
+}
+
+export function t1CheckInQueueSpans(bank:{x:number;z:number}){
+ return [-9.3,-6.1,6.1,9.3].map(offset=>({
+  x:bank.x,z:bank.z+offset,width:T1_PUBLIC_HALL.checkInLength-6,depth:.075,
+ }));
+}
+
 export function t1SupportStations(z:number,depth:number){
  const spacing=depth*T1_PUBLIC_HALL.checkInSpanRatio/(T1_PUBLIC_HALL.checkInBanks-1);
  return Array.from({length:T1_PUBLIC_HALL.checkInBanks+1},(_,i)=>z+(i-T1_PUBLIC_HALL.checkInBanks/2)*spacing);

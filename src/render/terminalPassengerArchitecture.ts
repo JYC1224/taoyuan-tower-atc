@@ -3,7 +3,7 @@ import type {Gate} from '../data/airport';
 import {box,canvasTexture,instances,material,seeded} from './primitives';
 import {hallAreaLight} from './terminalPublicHalls';
 import {applyFacadeUV} from './surfaceDetail';
-import {T1_A_PASSENGER as L,T1_A_WAITING_ROOMS,passengerWallSpans,t1DepartureLinkWalls,t1LoungeColumns,t1LoungeCore,t1LoungeSeatBanks,t1LoungeStairs,t1StairLanding,type T1WaitingRoom} from './terminalPassengerLayout';
+import {T1_A_PASSENGER as L,T1_A_WAITING_ROOMS,passengerWallSpans,t1DepartureLinkWalls,t1LoungeBoardingCounter,t1LoungeColumns,t1LoungeCore,t1LoungeSeatBanks,t1LoungeStairs,t1StairLanding,type T1WaitingRoom} from './terminalPassengerLayout';
 import {terminalSeatGeometry} from './terminalSeating';
 import {addFloorContactShadows,terminalFloorMaterial} from './terminalFloorLighting';
 import type {BuildingRect} from './terminalBuildingLayout';
@@ -189,9 +189,9 @@ function boardingWall(parent:THREE.Object3D,room:T1WaitingRoom){
   }
   const cove=box(parent,width,.08,.18,room.x,centerY+height/2+.08,-199.65,lightPanel);cove.castShadow=false;
  }
- const counterX=room.kind==='shared'?room.x+room.width*.31:room.x+10;
- const counter=box(parent,6.5,1.02,1.02,counterX,L.loungeFloor+.51,-202.0,f.wood);applyFacadeUV(counter.geometry,1,1);
- box(parent,6.65,.075,1.1,counterX,L.loungeFloor+1.05,-202.0,material('#555b57',.32,.045));
+ const {x:counterX,z:counterZ,width,depth}=t1LoungeBoardingCounter(room);
+ const counter=box(parent,width-.15,1.02,depth-.08,counterX,L.loungeFloor+.51,counterZ,f.wood);applyFacadeUV(counter.geometry,1,1);
+ box(parent,width,.075,depth,counterX,L.loungeFloor+1.05,counterZ,material('#555b57',.32,.045));
  for(const dx of [-1.8,1.8])screens.push({x:counterX+dx,y:L.loungeFloor+1.32,z:-201.94,sx:.53,sy:.36,sz:.07});
  batch(parent,darkMetal,screens);
  sign(parent,room.gateIds.join(' · '),counterX,L.loungeFloor+2.25,-200.38,4.3,Math.PI);

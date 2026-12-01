@@ -19,3 +19,17 @@
 .explore-paused[hidden]{display:none}
 @media(max-width:850px){.explore-brand .logo div{display:none}.explore-badge{margin-left:0}.explore-top{padding:8px 10px;gap:7px}.explore-top-actions{gap:4px}.explore-top button{padding:7px;font-size:9px}.explore-panel{top:76px;left:10px;width:205px}.explore-help{white-space:normal;font-size:10px}}
 @media(max-width:540px){.explore-top{flex-wrap:wrap}.explore-top-actions{margin-left:auto}.explore-panel{top:112px;width:190px}.explore-badge{font-size:9px}.explore-brand .logo{display:none}.explore-help{bottom:10px;width:calc(100vw - 20px)}}
+.passenger-panel{width:min(318px,calc(100% - 40px));gap:11px}
+.passenger-top{display:flex;justify-content:space-between;align-items:baseline;color:#dce9e1;font-size:13px}
+.passenger-top strong{font-family:ui-monospace,monospace;font-size:24px;color:#d2e8c9;line-height:1}
+.passenger-steps{display:flex;gap:12px;flex-wrap:wrap;margin:0;padding:0 0 10px;list-style:none;border-bottom:1px solid #b6c7be33;font-size:10px;color:#9fb6af}
+.passenger-steps li{padding-bottom:3px;border-bottom:2px solid transparent}
+.passenger-steps .done{color:#b6d0a8}
+.passenger-steps .current{color:#fff4d9;border-color:#d1bd83}
+.passenger-status{margin:0;color:#c5dbbc;font-size:11px}
+.passenger-route{display:flex;gap:10px;align-items:center}
+.passenger-route p{margin:0 0 2px;font-size:12px}
+.passenger-arrow{flex:0 0 28px;height:28px;display:grid;place-items:center;color:#efda9a;font-size:20px}
+.passenger-panel button{border:1px solid #b3d0ad77;border-radius:4px;padding:7px 10px;background:#b3d0ad22;color:#e6f1e2;text-align:left;font-size:12px}
+.passenger-panel [hidden]{display:none}
+@media(max-width:850px){.passenger-panel{width:min(285px,calc(100% - 20px))}}

@@ -7,6 +7,9 @@ import {explorationScenario} from './sim/exploration';
 import { Simulation } from './sim/Simulation';
 import type { AirportScene } from './render/AirportScene';
 import {primaryExploreSpots,detailExploreSpots,type ExploreSpotId} from './render/exploration';
+import {advanceDeparture,departureRoutes,type DepartureGate,type PassengerDeparture} from './render/passengerDeparture';
+import type {WalkPosition} from './render/terminalWalk';
+import {departurePanelHTML,departureSelect,updateDeparturePanel} from './ui/passengerDeparture';
 import { FLEET, AIRLINES } from './data/fleet';
 import { airport, airportSource } from './data/airport';
 import { hasOfficialSchedule, OFFICIAL_SCHEDULE_CAPTURED_AT, OFFICIAL_SCHEDULE_COUNT, OFFICIAL_SCHEDULE_DATE } from './data/schedule';
@@ -42,7 +45,9 @@ let uiElapsed=0,detailKey='',listKey='',toastTimer=0;
 let tutorialStage=0,tutorialDep:string|null=null,tutorialArr:string|null=null;
 let previousScale=1;
 let trafficTab:'flights'|'requests'='flights';
-let exploreLocation:ExploreSpotId='runway',exploreLabels=false;
+let exploreLocation:ExploreSpotId|''='runway',exploreLabels=false;
+let passengerGate:DepartureGate|''='',passengerJourney:PassengerDeparture|null=null;
+let previousPassengerPosition:WalkPosition|undefined;
 const groundDebug:GroundDebugOptions={graph:true,routes:true,nodes:true,edges:true,zones:true,waits:true,owners:true};
 const bi=(en:string,zh:string)=>lang==='en'?en:zh;
 const audio=new AirportAudio();audio.enabled=stored('atc-audio',true);audio.setVolume(stored('atc-volume',.65));audio.radioVoice=stored('atc-radio-voice',true);
@@ -58,7 +63,7 @@ function renderMenu(){
   const wasRunning=running;
   running=false;intro=false;immersive=false;last=undefined;audio.stop();scene?.setImmersive(false);closeModal();
   if(wasRunning)requestFrame();
-  app.innerHTML=`<main class="menu"><header class="menu-header">${logoHTML()}<nav class="menu-nav"><button id="language">${lang==='en'?'繁體中文':'English'}</button><button id="settings">${t('settings')} <span aria-hidden="true">⚙</span></button></nav></header><div class="menu-content"><section class="menu-story"><div class="eyebrow"><span class="status-dot"></span>25°04′ N · 121°14′ E &nbsp; / &nbsp; TAIWAN</div><h1>Taoyuan<br><span>Tower.</span></h1><h2>${t('tagline')}</h2><p>${t('description')}</p><div class="location-line"><div><div class="number">RCTP</div><small>TAIPEI FIR</small></div><div class="divider"></div><small>05L / 23R<br><br>05R / 23L</small><div class="divider"></div><small>GROUND · TOWER<br><br>APPROACH · DEPARTURE</small></div></section><section class="briefing"><div class="briefing-tabs">${[['new','newShift'],['training','training'],['sandbox','sandbox'],['explore','exploreMode']].map(([m,k])=>`<button data-mode="${m}" class="${mode===m?'active':''}">${t(k)}</button>`).join('')}</div><div class="briefing-body"><div class="briefing-heading"><span class="eyebrow">${t('scenario')}</span><span class="mono">TPE / RCTP</span></div><form id="scenario-form"><div class="form-grid"><label class="field full">${t('preset')}<select name="preset">${options(['morning','midday','evening','night','custom'],scenario.startTime==='06:00'?'morning':scenario.startTime==='12:00'?'midday':scenario.startTime==='22:00'?'night':scenario.startTime==='17:00'?'evening':'custom')}</select></label><label class="field">${t('date')}<input type="date" name="date" required value="${scenario.date}" min="2026-01-01" max="2030-12-31"/></label><label class="field">${t('startTime')}<input type="time" name="time" required value="${scenario.startTime}"/></label><label class="field">${t('duration')}<select name="duration" ${mode!=='new'?'disabled':''}>${[15,30,60,0].map((n,i)=>`<option value="${n}" ${Number(mode!=='new'?0:scenario.duration)===n?'selected':''}>${t(['quick','standardShift','full','unlimited'][i])}</option>`).join('')}</select></label><label class="field">${t('difficulty')}<select name="difficulty" ${mode==='explore'?'disabled':''}>${options(['assisted','standard','advanced','hardcore'],mode==='explore'?'assisted':scenario.difficulty)}</select></label><p id="difficulty-note" class="difficulty-note">${mode==='explore'?t('exploreDescription'):difficultyDescription(scenario.difficulty)}</p><label class="field full">${t('weather')}<select name="weather">${options(['random',...weatherOptions],scenario.weather)}</select></label><div class="field full">${t('positions')}<div class="position-checks">${roles.map(r=>`<label><input type="checkbox" name="position" value="${r}" ${mode==='explore'?'disabled':''} ${mode!=='explore'&&scenario.positions.includes(r)?'checked':''}/>${t(r)}</label>`).join('')}</div></div></div><button class="primary start-button" type="submit"><span>${t(mode==='training'?'training':mode==='explore'?'exploreStart':'enter')}</span><span aria-hidden="true">↗</span></button></form><div class="dataset-note" id="schedule-source">${scheduleNoteHTML(scenario.date)}</div></div></section></div><footer class="menu-footer"><span>${t('snapshot')} &nbsp; / &nbsp; VERTICAL SLICE 01</span><button class="ghost" id="sources">${t('sources')} ↗</button><span>WEBGL 2 · LOCAL SIMULATION</span></footer></main>`;
+  app.innerHTML=`<main class="menu"><header class="menu-header">${logoHTML()}<nav class="menu-nav"><button id="language">${lang==='en'?'繁體中文':'English'}</button><button id="settings">${t('settings')} <span aria-hidden="true">⚙</span></button></nav></header><div class="menu-content"><section class="menu-story"><div class="eyebrow"><span class="status-dot"></span>25°04′ N · 121°14′ E &nbsp; / &nbsp; TAIWAN</div><h1>Taoyuan<br><span>Tower.</span></h1><h2>${t('tagline')}</h2><p>${t('description')}</p><div class="location-line"><div><div class="number">RCTP</div><small>TAIPEI FIR</small></div><div class="divider"></div><small>05L / 23R<br><br>05R / 23L</small><div class="divider"></div><small>GROUND · TOWER<br><br>APPROACH · DEPARTURE</small></div></section><section class="briefing"><div class="briefing-tabs">${[['new','newShift'],['training','training'],['sandbox','sandbox'],['explore','exploreMode']].map(([m,k])=>`<button data-mode="${m}" class="${mode===m?'active':''}">${t(k)}</button>`).join('')}</div><div class="briefing-body"><div class="briefing-heading"><span class="eyebrow">${t('scenario')}</span><span class="mono">TPE / RCTP</span></div><form id="scenario-form"><div class="form-grid"><label class="field full">${t('preset')}<select name="preset">${options(['morning','midday','evening','night','custom'],scenario.startTime==='06:00'?'morning':scenario.startTime==='12:00'?'midday':scenario.startTime==='22:00'?'night':scenario.startTime==='17:00'?'evening':'custom')}</select></label><label class="field">${t('date')}<input type="date" name="date" required value="${scenario.date}" min="2026-01-01" max="2030-12-31"/></label><label class="field">${t('startTime')}<input type="time" name="time" required value="${scenario.startTime}"/></label><label class="field">${t('duration')}<select name="duration" ${mode!=='new'?'disabled':''}>${[15,30,60,0].map((n,i)=>`<option value="${n}" ${Number(mode!=='new'?0:scenario.duration)===n?'selected':''}>${t(['quick','standardShift','full','unlimited'][i])}</option>`).join('')}</select></label><label class="field">${t('difficulty')}<select name="difficulty" ${mode==='explore'?'disabled':''}>${options(['assisted','standard','advanced','hardcore'],mode==='explore'?'assisted':scenario.difficulty)}</select></label><p id="difficulty-note" class="difficulty-note">${mode==='explore'?t('exploreDescription'):difficultyDescription(scenario.difficulty)}</p><label class="field full">${t('weather')}<select name="weather">${options(['random',...weatherOptions],scenario.weather)}</select></label>${mode==='explore'?departureSelect(lang,passengerGate):`<div class="field full">${t('positions')}<div class="position-checks">${roles.map(r=>`<label><input type="checkbox" name="position" value="${r}" ${scenario.positions.includes(r)?'checked':''}/>${t(r)}</label>`).join('')}</div></div>`}</div><button class="primary start-button" type="submit"><span>${t(mode==='training'?'training':mode==='explore'?'exploreStart':'enter')}</span><span aria-hidden="true">↗</span></button></form><div class="dataset-note" id="schedule-source">${scheduleNoteHTML(scenario.date)}</div></div></section></div><footer class="menu-footer"><span>${t('snapshot')} &nbsp; / &nbsp; VERTICAL SLICE 01</span><button class="ghost" id="sources">${t('sources')} ↗</button><span>WEBGL 2 · LOCAL SIMULATION</span></footer></main>`;
   $('#language').onclick=toggleLanguage;$('#settings').onclick=settings;$('#sources').onclick=sources;
   document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{readScenario();mode=b.dataset.mode!;renderMenu();});
   const form=$<HTMLFormElement>('#scenario-form');form.onchange=e=>{const el=e.target as HTMLInputElement;if(el.name==='preset'){const values:Record<string,string>={morning:'06:00',midday:'12:00',evening:'17:00',night:'22:00'};if(values[el.value])(form.elements.namedItem('time') as HTMLInputElement).value=values[el.value];}readScenario();if($('#difficulty-note'))$('#difficulty-note').textContent=mode==='explore'?t('exploreDescription'):difficultyDescription(scenario.difficulty);if($('#schedule-source'))$('#schedule-source').innerHTML=scheduleNoteHTML(scenario.date);};
@@ -78,14 +83,22 @@ function renderMenu(){
    },()=>{});
   };
 }
-function readScenario(){const form=$<HTMLFormElement>('#scenario-form');if(!form)return;const data=new FormData(form);scenario={...scenario,date:String(data.get('date')||scenario.date),startTime:String(data.get('time')||scenario.startTime),duration:mode==='new'?Number(data.get('duration')??15):scenario.duration,difficulty:String(data.get('difficulty')??scenario.difficulty) as Scenario['difficulty'],weather:String(data.get('weather')) as Scenario['weather'],positions:mode==='explore'?scenario.positions:data.getAll('position') as Role[],tutorial:mode==='training'};}
+function readScenario(){const form=$<HTMLFormElement>('#scenario-form');if(!form)return;const data=new FormData(form);scenario={...scenario,date:String(data.get('date')||scenario.date),startTime:String(data.get('time')||scenario.startTime),duration:mode==='new'?Number(data.get('duration')??15):scenario.duration,difficulty:String(data.get('difficulty')??scenario.difficulty) as Scenario['difficulty'],weather:String(data.get('weather')) as Scenario['weather'],positions:mode==='explore'?scenario.positions:data.getAll('position') as Role[],tutorial:mode==='training'};
+ if(mode==='explore')passengerGate=departureRoutes.find(route=>route.gate===data.get('departure'))?.gate??'';
+}
 function begin(){
   if(mode!=='explore'&&!scenario.positions.length&&scenario.difficulty!=='assisted'){toast(lang==='en'?'Select at least one controlled position, or choose Assisted for an AI watch.':'請選擇至少一個管制席，或選用輔助模式觀察 AI 作業。');return;}
   const config=mode==='explore'?explorationScenario(scenario):{...scenario,exploration:false,tutorial:mode==='training',duration:mode==='new'?scenario.duration:0,incidents:mode==='training'?'off' as const:scenario.incidents};
   sim.reset(config);audio.reset(sim);
   selectedId=null;role=scenario.positions.includes('Ground')?'Ground':scenario.positions[0]??'Ground';running=true;intro=true;last=undefined;uiElapsed=0;tutorialStage=0;tutorialDep=null;tutorialArr=null;detailKey='';listKey='';void audio.start().catch(()=>{});
   requestFrame();
-  if(mode==='explore'){intro=false;immersive=true;exploreLocation='runway';exploreLabels=false;scene.setImmersive(true);scene.goToExploreSpot(exploreLocation);sim.timeScale=1;renderExploreHUD();refreshExploreUI();return;}
+  if(mode==='explore'){
+   const route=departureRoutes.find(candidate=>candidate.gate===passengerGate);
+   passengerJourney=route?{route,step:0}:null;previousPassengerPosition=undefined;
+   intro=false;immersive=true;exploreLocation=route?.startSpot??'runway';exploreLabels=false;
+   scene.setImmersive(true);scene.goToExploreSpot(exploreLocation,route?.viewpoint);sim.timeScale=1;
+   renderExploreHUD();refreshExploreUI();return;
+  }
   sim.timeScale=0;app.innerHTML=`<div class="intro-title"><div class="eyebrow">${t('airport')}</div><h2>${t('tower')}</h2><p>${esc(scenario.date)} &nbsp; ${esc(scenario.startTime)} LT &nbsp; / &nbsp; ${scheduleName(scenario.date)}</p></div><button class="intro-skip" id="skip-intro">${t('skipIntro')}</button>`;
   $('#skip-intro').onclick=finishIntro;scene.startIntro();
 }
@@ -96,19 +109,38 @@ function renderExploreHUD(){
   <header class="explore-top"><div class="explore-brand">${logoHTML()}<span class="explore-badge"><span class="status-dot"></span>${bi('AI CONTROLLERS ACTIVE','AI 自動管制中')}</span></div>
    <div class="explore-top-actions"><span id="explore-clock" class="mono"></span><div class="explore-speed" aria-label="${bi('Simulation speed','模擬速度')}">${[0,1,2,4].map(n=>`<button data-explore-speed="${n}" title="${n===0?t('pause'):n+'×'}">${n===0?'Ⅱ':n+'×'}</button>`).join('')}</div><button id="explore-labels"></button><button id="explore-exit">${bi('Exit','結束漫遊')}</button></div>
   </header>
-  <section class="explore-panel"><label for="explore-location">${bi('GO TO','快速移動')}</label><select id="explore-location" aria-label="${bi('Choose a location','選擇觀景位置')}">${[{label:bi('Passenger halls & airport views','旅客主要空間與機場觀景'),spots:primaryExploreSpots},{label:bi('Detailed inspection views','細部觀景位置'),spots:detailExploreSpots}].map(group=>`<optgroup label="${group.label}">${group.spots.map(s=>`<option value="${s.id}" ${s.id===exploreLocation?'selected':''}>${esc(lang==='en'?s.en:s.zh)}</option>`).join('')}</optgroup>`).join('')}</select><small id="explore-traffic"></small></section>
+  ${passengerJourney?departurePanelHTML(lang,passengerJourney):`<section class="explore-panel"><label for="explore-location">${bi('GO TO','快速移動')}</label><select id="explore-location" aria-label="${bi('Choose a location','選擇觀景位置')}">${!exploreLocation?`<option value="" selected disabled>${bi('Current location','目前位置')}</option>`:''}${[{label:bi('Passenger halls & airport views','旅客主要空間與機場觀景'),spots:primaryExploreSpots},{label:bi('Detailed inspection views','細部觀景位置'),spots:detailExploreSpots}].map(group=>`<optgroup label="${group.label}">${group.spots.map(s=>`<option value="${s.id}" ${s.id===exploreLocation?'selected':''}>${esc(lang==='en'?s.en:s.zh)}</option>`).join('')}</optgroup>`).join('')}</select><small id="explore-traffic"></small></section>`}
   <div class="explore-help">${bi('W A S D / arrows · walk   |   Drag mouse · look   |   Shift · walk faster   |   Space · pause','W A S D／方向鍵：走動　｜　按住滑鼠左鍵拖曳：轉向　｜　Shift：快走　｜　空白鍵：暫停')}</div>
   <div class="explore-paused" id="explore-paused" hidden>${t('paused')}</div>
  </main>`;
- $('#explore-location').onchange=e=>{exploreLocation=(e.target as HTMLSelectElement).value as ExploreSpotId;scene.goToExploreSpot(exploreLocation);};
+ const location=$<HTMLSelectElement>('#explore-location');
+ if(location)location.onchange=()=>{exploreLocation=location.value as ExploreSpotId;scene.goToExploreSpot(exploreLocation);};
+ const passengerAction=$<HTMLButtonElement>('[data-passenger-action]');
+ if(passengerAction)passengerAction.onclick=handlePassengerAction;
+ const passengerFinish=$<HTMLButtonElement>('[data-passenger-finish]');
+ if(passengerFinish)passengerFinish.onclick=()=>{
+  passengerJourney=null;previousPassengerPosition=undefined;exploreLocation='';renderExploreHUD();refreshExploreUI();
+ };
  document.querySelectorAll<HTMLButtonElement>('[data-explore-speed]').forEach(b=>b.onclick=()=>{sim.timeScale=Number(b.dataset.exploreSpeed);refreshExploreUI();});
  $('#explore-labels').onclick=()=>{exploreLabels=!exploreLabels;scene.setImmersive(!exploreLabels);refreshExploreUI();};
- $('#explore-exit').onclick=()=>{sim.timeScale=0;renderMenu();};
+ $('#explore-exit').onclick=()=>{sim.timeScale=0;passengerJourney=null;renderMenu();};
+}
+function refreshPassenger(){
+ if(passengerJourney)updateDeparturePanel($('#passenger-panel'),passengerJourney,scene.explorerView(),lang);
+}
+function handlePassengerAction(){
+ if(!passengerJourney)return;
+ const action=passengerJourney.route.steps[passengerJourney.step]?.action;
+ if(action&&advanceDeparture(passengerJourney,scene.explorerView().position,action)){
+  audio.click();refreshPassenger();
+ }
 }
 function refreshExploreUI(){
  const time=document.querySelector<HTMLElement>('#explore-clock');if(!time)return;
  time.textContent=clock(sim.time);
- $('#explore-traffic').textContent=bi(`${sim.aircraft.filter(a=>!a.completed).length} active flights · ${sim.scores.departures} departures · ${sim.scores.arrivals} arrivals`,`${sim.aircraft.filter(a=>!a.completed).length} 架動態航機 · ${sim.scores.departures} 架起飛 · ${sim.scores.arrivals} 架抵達`);
+ const traffic=$('#explore-traffic');
+ if(traffic)traffic.textContent=bi(`${sim.aircraft.filter(a=>!a.completed).length} active flights · ${sim.scores.departures} departures · ${sim.scores.arrivals} arrivals`,`${sim.aircraft.filter(a=>!a.completed).length} 架動態航機 · ${sim.scores.departures} 架起飛 · ${sim.scores.arrivals} 架抵達`);
+ refreshPassenger();
  $('#explore-labels').textContent=exploreLabels?bi('Hide labels','隱藏標籤'):bi('Flight labels','航班標籤');
  $('#explore-paused').hidden=sim.timeScale!==0;
  document.querySelectorAll<HTMLButtonElement>('[data-explore-speed]').forEach(b=>b.classList.toggle('active',Number(b.dataset.exploreSpeed)===sim.timeScale));
@@ -266,7 +298,7 @@ function updateTutorial(){const container=$('#tutorial-container');if(!container
   $('#skip-tutorial').onclick=()=>{sim.scenario.tutorial=false;container.innerHTML='';};if($('#tutorial-next'))$('#tutorial-next').onclick=()=>{if(tutorialStage===14){sim.scenario.tutorial=false;container.innerHTML='';toast(t('tutorialFinish'));}else{tutorialStage++;updateTutorial();}};
 }
 
-window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes((e.target as HTMLElement)?.tagName))return;if(e.key==='Escape'){closeModal();return;}if(!running)return;if(mode==='explore'){if(e.code==='Space'){e.preventDefault();sim.timeScale=sim.timeScale?0:1;refreshExploreUI();}return;}if(e.key==='F3'){e.preventDefault();debugDialog();return;}if(intro){if(e.code==='Space')finishIntro();return;}if(document.querySelector('.modal-backdrop'))return;if(e.code==='Space'){e.preventDefault();sim.timeScale=sim.timeScale?0:1;refreshUI();}if(e.key.toLowerCase()==='t')camera('seat');if(e.key.toLowerCase()==='h')toggleImmersive();const n=Number(e.key);if(n>=1&&n<=8)camera(cameras[n-1][0]);});
+window.addEventListener('keydown',e=>{if(['INPUT','SELECT','TEXTAREA'].includes((e.target as HTMLElement)?.tagName))return;if(e.key==='Escape'){closeModal();return;}if(!running)return;if(mode==='explore'){if(document.querySelector('.modal-backdrop'))return;if(e.code==='KeyE'&&!e.repeat)handlePassengerAction();if(e.code==='Space'){e.preventDefault();sim.timeScale=sim.timeScale?0:1;refreshExploreUI();}return;}if(e.key==='F3'){e.preventDefault();debugDialog();return;}if(intro){if(e.code==='Space')finishIntro();return;}if(document.querySelector('.modal-backdrop'))return;if(e.code==='Space'){e.preventDefault();sim.timeScale=sim.timeScale?0:1;refreshUI();}if(e.key.toLowerCase()==='t')camera('seat');if(e.key.toLowerCase()==='h')toggleImmersive();const n=Number(e.key);if(n>=1&&n<=8)camera(cameras[n-1][0]);});
 window.addEventListener('resize',()=>scene?.resize());
 
 function requestFrame(){
@@ -284,6 +316,11 @@ function frame(now:number){
  last=now;
  if(!intro)sim.update(dt);
  scene.update(sim,selectedId,dt,intro?elapsed:dt);
+ if(mode==='explore'&&passengerJourney?.route.steps[passengerJourney.step]){
+  const {x,y,z}=scene.explorerView().position,position={x,y,z};
+  if(advanceDeparture(passengerJourney,position,undefined,previousPassengerPosition))refreshPassenger();
+  previousPassengerPosition=position;
+ }
  if(intro&&scene.introFinished)finishIntro();
  if(!intro)audio.update(sim,scene.audioPosition());
  uiElapsed+=dt;

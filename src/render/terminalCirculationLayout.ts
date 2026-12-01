@@ -1,4 +1,4 @@
-import {T1_FLOOR_LEVELS,T2_FLOOR_LEVELS,ESCALATOR_TREAD_WIDTH,ESCALATOR_LANE_OFFSET,escalatorRun,escalatorOpening,t2VerticalCores,type BuildingBounds,type TerminalCore} from './terminalBuildingLayout';
+import {T1_FLOOR_LEVELS,T2_FLOOR_LEVELS,ESCALATOR_TREAD_WIDTH,ESCALATOR_LANE_OFFSET,escalatorRun,escalatorOpening,t2EscalatorUpperIndex,t2VerticalCores,type BuildingBounds,type TerminalCore} from './terminalBuildingLayout';
 import {T1_SECOND_FLOOR_LAYOUT} from './terminalInteriorLayout';
 import type {WalkSlope} from './terminalWalk';
 
@@ -24,11 +24,18 @@ export function terminalEscalators(b:BuildingBounds,terminal:'T1'|'T2'){
  const levels=terminal==='T1'?T1_FLOOR_LEVELS:T2_FLOOR_LEVELS;
  const cores=terminal==='T1'?t1VerticalCores:t2VerticalCores;
  return levels.slice(0,-1).flatMap((lowerFloor,i)=>{
-  const upperFloor=levels[i+1],run=escalatorRun(upperFloor-lowerFloor);
-  return cores(b,i).flatMap(core=>[-1,1].map(lane=>({
-   axis:'z' as const,center:core.x+lane*ESCALATOR_LANE_OFFSET,width:ESCALATOR_TREAD_WIDTH,
-   lowerEnd:core.z-core.direction*run/2,upperEnd:core.z+core.direction*run/2,
-   lowerFloor,upperFloor,
-  } satisfies WalkSlope)));
+  const upperFloor=levels[terminal==='T2'?t2EscalatorUpperIndex(i):i+1];
+  return cores(b,i).flatMap(core=>escalatorLanes(core,lowerFloor,upperFloor));
  });
+}
+
+export type EscalatorSlope=WalkSlope;
+
+export function escalatorLanes(core:TerminalCore,lowerFloor:number,upperFloor:number,axis:WalkSlope['axis']='z'):EscalatorSlope[]{
+ const run=escalatorRun(upperFloor-lowerFloor);
+ const along=axis==='z'?core.z:core.x,cross=axis==='z'?core.x:core.z;
+ return [-1,1].map(lane=>({
+  axis,center:cross+lane*ESCALATOR_LANE_OFFSET,width:ESCALATOR_TREAD_WIDTH,
+  lowerEnd:along-core.direction*run/2,upperEnd:along+core.direction*run/2,lowerFloor,upperFloor,
+ }));
 }

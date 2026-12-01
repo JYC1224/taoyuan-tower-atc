@@ -11,6 +11,7 @@ export interface BuildingBounds {x:number;z:number;width:number;depth:number;hei
 export interface BuildingRect {x:number;z:number;width:number;depth:number}
 export interface DeckOpening extends BuildingRect {
  landing?:{edge:'near'|'far';x:number;width:number};
+ guard?:boolean;
 }
 export const T1_FLOOR_LEVELS=[-5.51,0,5.44,10.94,14.64] as const;
 export const T2_FLOOR_LEVELS=[-10.7,-5.2,.36,6.25,12.35,18.55,23.45] as const;
@@ -64,6 +65,27 @@ export const T2_PASSENGER_SECTION={
 export const placeBuildingRect=(b:Pick<BuildingBounds,'x'|'z'>,r:BuildingRect):BuildingRect=>({...r,x:b.x+r.x,z:b.z+r.z});
 export const buildingRectEdges=(r:BuildingRect,margin=0)=>({left:r.x-r.width/2-margin,right:r.x+r.width/2+margin,near:r.z-r.depth/2-margin,far:r.z+r.depth/2+margin});
 
+export function solidSlabPanels(slab:BuildingRect,openings:readonly BuildingRect[]):BuildingRect[]{
+ const {left,right,near,far}=buildingRectEdges(slab);
+ const holes=openings.map(r=>buildingRectEdges(r)).map(h=>({
+  left:Math.max(left,h.left),right:Math.min(right,h.right),near:Math.max(near,h.near),far:Math.min(far,h.far),
+ })).filter(h=>h.right>h.left&&h.far>h.near).sort((a,b)=>a.left-b.left);
+ if(!holes.length)return [slab];
+ const edges=[...new Set([near,far,...holes.flatMap(h=>[h.near,h.far])])].sort((a,b)=>a-b);
+ const panels:BuildingRect[]=[];
+ for(let i=1;i<edges.length;i++){
+  const z0=edges[i-1],z1=edges[i],z=(z0+z1)/2,depth=z1-z0;
+  let x=left;
+  for(const hole of holes){
+   if(z<=hole.near||z>=hole.far)continue;
+   if(hole.left>x)panels.push({x:(x+hole.left)/2,z,width:hole.left-x,depth});
+   x=Math.max(x,hole.right);
+  }
+  if(right>x)panels.push({x:(x+right)/2,z,width:right-x,depth});
+ }
+ return panels;
+}
+
 /** The roughly 19 m row pitch follows the 1F map scale. The north apron-side
  * belt is 8 A/B and the south apron-side belt is 7 A/B. */
 export function t2BaggageBelts(b:Pick<BuildingBounds,'x'|'z'>){
@@ -77,16 +99,16 @@ export interface TerminalCore {x:number;z:number;direction:1|-1;restricted?:bool
 export const ESCALATOR_TREAD_WIDTH=1.14;
 export const ESCALATOR_LANE_OFFSET=.82;
 export const escalatorRun=(rise:number)=>rise/Math.tan(Math.PI/6);
+export const t2EscalatorUpperIndex=(fromIndex:number)=>fromIndex===0?2:fromIndex+1;
 /** Both flights of a normal up/down pair share a geometric slope. Their
  * travel directions differ; their upper landings do not swap ends. */
 export function t2VerticalCores(b:Pick<BuildingBounds,'x'|'z'>,fromIndex:number):TerminalCore[]{
  const pair=(x:number,z:number,restricted=false):TerminalCore[]=>[-1,1].map(side=>({x:b.x+x,z:b.z+side*z,direction:(-side) as 1|-1,restricted}));
  if(fromIndex===2)return [...pair(-69.35,22),...pair(7.8,69,true),...pair(51,21,true)];
- if(fromIndex===1)return pair(-47,122);
- if(fromIndex===0)return [
-  {x:b.x-62,z:b.z-110,direction:1},
-  {x:b.x-66,z:b.z+22,direction:-1},
- ];
+ if(fromIndex===1)return [];
+ // The two landside flights descend directly between the 1F arrivals hall
+ // and terminal B2, through the intermediate service slab.
+ if(fromIndex===0)return pair(-32,114);
  // Alternate their positions on adjacent floors. Otherwise the start of one
  // flight lands in the open stairwell of the flight from the floor below.
  return pair(-69.35,fromIndex===4?92:116);
@@ -130,8 +152,12 @@ export function t2ArrivalArtFixtures(b:Pick<BuildingBounds,'x'|'z'>){
 /** Openings in a FINISHED floor for the escalator flight arriving at it. */
 export function t2EscalatorOpenings(b:Pick<BuildingBounds,'x'|'z'>,levelIndex:number):DeckOpening[]{
  if(levelIndex<1)return [];
- const run=escalatorRun(T2_FLOOR_LEVELS[levelIndex]-T2_FLOOR_LEVELS[levelIndex-1]);
- return t2VerticalCores(b,levelIndex-1).map(core=>escalatorOpening(core,run));
+ const fromIndex=levelIndex<=2?0:levelIndex-1;
+ const run=escalatorRun(T2_FLOOR_LEVELS[t2EscalatorUpperIndex(fromIndex)]-T2_FLOOR_LEVELS[fromIndex]);
+ return t2VerticalCores(b,fromIndex).map(core=>{
+  const opening=escalatorOpening(core,run);
+  return levelIndex===1?{...opening,landing:undefined,guard:false}:opening;
+ });
 }
 
 export function escalatorOpening(core:TerminalCore,run:number):DeckOpening{

@@ -5,12 +5,16 @@ import type {TerminalBounds,TerminalMaterials} from './terminalArchitecture';
 import {decorateT1ArrivalArt,decorateT3North,decorateTerminal2} from './terminalInteriorFidelity';
 import {T1_BASEMENT_LAYOUT,T1_DEPARTURE_LANDMARK_LAYOUT,T1_FLOOR_LEVELS,T1_FIRST_FLOOR_SERVICES,T1_SECOND_FLOOR_LAYOUT,T1_THIRD_FLOOR_STORES,T1_THIRD_FLOOR_SERVICES,T1_FOURTH_FLOOR_LAYOUT,T1_FOURTH_FLOOR_LOUNGES,T2_ARRIVAL_WELCOME_LAYOUT,T2_BASEMENT_LAYOUT,T2_FLOOR_LEVELS,T2_FORMOSAN_CODE_LAYOUT,T2_FOURTH_FLOOR_LAYOUT,T2_FOURTH_FLOOR_LOUNGES,T2_FOURTH_FLOOR_SHOPS,T2_FOURTH_FLOOR_SERVICES,T2_OBSERVATION_DECK_LAYOUT,T2_TEMPLE_AVENUE_LAYOUT,T2_THIRD_FLOOR_LAYOUT,t1BasementShopCenter,t1FirstFloorServiceCenter,t1SecondFloorShopCenter,t1SecondFloorVoids,t1FourthFloorSuiteCenterX,t1FourthFloorSuiteCenters,t2BasementAisleX,t2BasementDiningCenters,t2BasementShopCenter,t2FourthFloorLoungeCenter,t2FourthFloorLoungeSeatCenters,t2FourthFloorShopCenter,t2StructuralColumnCenters,t2ThirdFloorRetailUnits} from './terminalInteriorLayout';
 import {T1_THIRD_FLOOR_CHECKIN_ZONES,t2FourthFloorDiningLayout} from './terminalInteriorLayout';
-import {T1_PUBLIC_HALL,t1ArrivalHallBounds,t1ArrivalPartitionPanels,t1ArrivalSeats,t1CheckInBanks,t1RoofHeight,t1SupportStations,t1UpperServiceSupports,t2CheckInPendantRows} from './terminalPublicHallLayout';
+import {T1_PUBLIC_HALL,t1ArrivalHallBounds,t1ArrivalPartitionPanels,t1ArrivalSeats,t1CheckInBanks,t1CheckInDesk,t1CheckInQueueSpans,t1RoofHeight,t1SupportStations,t1UpperServiceSupports,t2CheckInPendantRows} from './terminalPublicHallLayout';
 import {addPublicHallFloorBands,hallAreaLight,t1CheckInCanopy,t1PublicHallCeilings,t2HallEnvelope} from './terminalPublicHalls';
-import {T2_PASSENGER_SECTION as T2_SECTION,T2_ARRIVAL_AED_Z_OFFSETS,T2_ARRIVAL_SERVICE_BAND,T2_TRANSFER_AMENITIES,ESCALATOR_TREAD_WIDTH,ESCALATOR_LANE_OFFSET,escalatorRun,buildingRectEdges,placeBuildingRect,t2EscalatorOpenings,t2VerticalCores,t2LiftCores,t1ArrivalStructure,t2PublicArrivalVoids,deckRailSpans,type BuildingRect,type DeckOpening} from './terminalBuildingLayout';
-import {T2_CHECKPOINTS,securityFixtures,passportFixtures,passportQueue,t2DeparturePartitions} from './terminalCheckpointLayout';
-import {passengerWallSpans} from './terminalPassengerLayout';
-import {t1EscalatorOpenings,t1VerticalCores} from './terminalCirculationLayout';
+import {T2_PASSENGER_SECTION as T2_SECTION,T2_ARRIVAL_AED_Z_OFFSETS,T2_ARRIVAL_SERVICE_BAND,T2_TRANSFER_AMENITIES,escalatorRun,buildingRectEdges,placeBuildingRect,solidSlabPanels,t2EscalatorOpenings,t2EscalatorUpperIndex,t2VerticalCores,t2LiftCores,t1ArrivalStructure,t2PublicArrivalVoids,deckRailSpans,type BuildingRect,type DeckOpening} from './terminalBuildingLayout';
+import {T2_ARRIVAL_CHECKPOINT,SECURITY_PORTAL,checkpointPoint,departureCheckpointLayout,securityFixtures,passportFixtures,passportQueue,type DepartureTerminal} from './terminalCheckpointLayout';
+import {escalatorLanes,t1EscalatorOpenings,t1VerticalCores,type EscalatorSlope} from './terminalCirculationLayout';
+import {buildEscalators} from './terminalEscalators';
+import {buildTerminal2Metro} from './terminalMetro';
+import {terminal2MetroLayout} from './terminalMetroLayout';
+import {buildTerminal1Metro} from './terminal1Metro';
+import {terminal1MetroLayout} from './terminal1MetroLayout';
 import {buildT1ArrivalEnvelope,buildT2PublicArrivals,buildT2ArrivalCurbside,buildT2BaggageClaim,buildT2Customs} from './terminalArrivalArchitecture';
 import {buildT2CheckIn} from './terminal2CheckIn';
 import {addCeilingLightReflections,addFloorContactShadows,terminalFloorMaterial} from './terminalFloorLighting';
@@ -170,25 +174,14 @@ function addDecks(parent:THREE.Object3D,b:TerminalBounds,levels:number[],finish:
     left:THREE.MathUtils.clamp(opening.x-opening.width/2,left+2,right-2),
     right:THREE.MathUtils.clamp(opening.x+opening.width/2,left+2,right-2),
     near:THREE.MathUtils.clamp(opening.z-opening.depth/2,near+2,far-2),
-    far:THREE.MathUtils.clamp(opening.z+opening.depth/2,near+2,far-2),landing:opening.landing
+    far:THREE.MathUtils.clamp(opening.z+opening.depth/2,near+2,far-2),landing:opening.landing,guard:opening.guard
    })).filter(hole=>hole.right-hole.left>2&&hole.far-hole.near>2);
-   if(cutouts.length===1){
-    const hole=cutouts[0];
-    slab(fullWidth,hole.near-near,b.x,(near+hole.near)/2,y,i);
-    slab(fullWidth,far-hole.far,b.x,(hole.far+far)/2,y,i);
-    slab(hole.left-left,hole.far-hole.near,(left+hole.left)/2,(hole.near+hole.far)/2,y,i);
-    slab(right-hole.right,hole.far-hole.near,(hole.right+right)/2,(hole.near+hole.far)/2,y,i);
-   }else{
-    const zEdges=[...new Set([near,far,...cutouts.flatMap(hole=>[hole.near,hole.far])])].sort((a,b)=>a-b);
-    for(let zi=0;zi<zEdges.length-1;zi++){
-     const start=zEdges[zi],end=zEdges[zi+1],center=(start+end)/2;
-     const openings=cutouts.filter(hole=>center>hole.near&&center<hole.far);
-     for(const span of passengerWallSpans(left,right,openings))
-      slab(span.right-span.left,end-start,(span.left+span.right)/2,center,y,i);
-    }
-   }
+   const holes=cutouts.map(h=>({x:(h.left+h.right)/2,z:(h.near+h.far)/2,width:h.right-h.left,depth:h.far-h.near}));
+   for(const panel of solidSlabPanels({x:b.x,z:b.z,width:fullWidth,depth:fullDepth},holes))
+    slab(panel.width,panel.depth,panel.x,panel.z,y,i);
    const rail=new THREE.MeshPhysicalMaterial({color:'#c0d5d7',roughness:.18,metalness:.08,transparent:true,opacity:.36,depthWrite:false});
    for(const hole of cutouts){
+    if(hole.guard===false)continue;
     for(const edge of ['near','far'] as const){
      for(const span of deckRailSpans(hole.left,hole.right,edge,hole.landing))box(parent,span.width,1.08,.13,span.x,y+.71,hole[edge],rail);
     }
@@ -315,51 +308,26 @@ function addStructure(parent:THREE.Object3D,b:TerminalBounds,mat:THREE.Material,
  batch(parent,mat,cols);
 }
 function verticalCirculation(parent:THREE.Object3D,b:TerminalBounds,levels:number[],profile?:TerminalInteriorProfile){
- const treads:Item[]=[],risers:Item[]=[],grooves:Item[]=[],landings:Item[]=[],combPlates:Item[]=[],skirts:RotItem[]=[],glassRails:RotItem[]=[],handrails:RotItem[]=[],liftFrames:Item[]=[],liftDoors:Item[]=[],liftDetails:Item[]=[],liftRails:Item[]=[];
- const treadMat=material('#7c8582',.38,.58),riserMat=material('#4b5554',.52,.42),grooveMat=material('#adb4af',.34,.65),skirtMat=material('#65706e',.38,.52),handrailMat=material('#252d2d',.34,.16),landingMat=material('#b8bfbb',.34,.48),combMat=material('#d0ad57',.48,.34),liftFrameMat=material('#899391',.34,.58),liftDoorMat=material('#c0c7c3',.36,.44),liftButtonMat=material('#243b40',.36,.12);
- const glassMat=new THREE.MeshPhysicalMaterial({color:'#c2d5d4',roughness:.18,metalness:.08,transparent:true,opacity:.27,depthWrite:false,side:THREE.DoubleSide});
- const escalatorWidth=ESCALATOR_TREAD_WIDTH,bodyWidth=1.36,stepRiseTarget=.17,railHeight=.98;
+ const flights:EscalatorSlope[]=[],liftFrames:Item[]=[],liftDoors:Item[]=[],liftDetails:Item[]=[],liftRails:Item[]=[];
+ const liftFrameMat=material('#899391',.34,.58),liftDoorMat=material('#c0c7c3',.36,.44),liftButtonMat=material('#243b40',.36,.12);
  for(let i=0;i<levels.length-1;i++){
-  const from=levels[i],to=levels[i+1],rise=to-from,run=escalatorRun(rise),mid=(from+to)/2;
-  // The official floor maps show two escalator cores in each public hall. T1's
-  // central landing stays between its check-in rows; T2 keeps both cores by the
-  // west-side circulation band, clear of its transverse counter banks.
-  const banks=profile==='T1'?t1VerticalCores(b,i):profile==='T2'
-    ?t2VerticalCores(b,i)
-    :[{x:b.x,z:b.z+(i%2===0?-1:1)*Math.min(24,b.depth*.12)}];
-  const count=Math.max(1,Math.ceil(rise/stepRiseTarget)),riserHeight=rise/count,stepRun=run/count;
-  for(const bank of banks)for(const lane of [-1,1]){
-   // Up/down travel does not require opposite geometric slopes. A specified
-   // core direction keeps both upper landings at the same end of the pair.
-   const direction='direction' in bank?Number(bank.direction):lane<0?1:-1,x=bank.x+lane*ESCALATOR_LANE_OFFSET,coreZ=bank.z,slope=-direction*Math.atan2(rise,run),flightLength=Math.hypot(rise,run);
-   for(let step=0;step<count;step++){
-    const z=coreZ+direction*(-run/2+(step+.5)*stepRun),y=from+(step+1)*riserHeight;
-    treads.push({x,y:y-.035,z,sx:escalatorWidth,sy:.07,sz:stepRun*.86});
-    const riserZ=coreZ+direction*(-run/2+step*stepRun);
-    risers.push({x,y:y-riserHeight/2,z:riserZ,sx:escalatorWidth,sy:riserHeight,sz:.045});
-    for(const grooveOffset of [-.065,.065])grooves.push({x,y:y+.004,z:z+grooveOffset,sx:escalatorWidth*.94,sy:.012,sz:.014});
-   }
-   const lowerZ=coreZ-direction*(run/2+.62),upperZ=coreZ+direction*(run/2+.62);
-   landings.push({x,y:from+.016,z:lowerZ,sx:bodyWidth+.08,sy:.025,sz:1.22},{x,y:to+.016,z:upperZ,sx:bodyWidth+.08,sy:.025,sz:1.22});
-   combPlates.push({x,y:from+.038,z:coreZ-direction*run/2,sx:escalatorWidth+.04,sy:.022,sz:.12},{x,y:to+.038,z:coreZ+direction*run/2,sx:escalatorWidth+.04,sy:.022,sz:.12});
-   for(const side of [-1,1]){
-    const railX=x+side*(bodyWidth/2-.015);
-    skirts.push({x:railX,y:mid+.17,z:coreZ,sx:.12,sy:.34,sz:flightLength,rx:slope});
-    glassRails.push({x:railX,y:mid+.49,z:coreZ,sx:.055,sy:railHeight,sz:flightLength-1.1,rx:slope});
-    handrails.push({x:railX,y:mid+1.04,z:coreZ,sx:.14,sy:.12,sz:flightLength-1.15,rx:slope});
-   }
+  const upperIndex=profile==='T2'?t2EscalatorUpperIndex(i):i+1,from=levels[i],to=levels[upperIndex];
+  if(profile!=='T1'&&profile!=='T2'){
+   const [up,down]=escalatorLanes({x:b.x,z:b.z+(i%2===0?-1:1)*Math.min(24,b.depth*.12),direction:1},from,to);
+   flights.push(up,{...down,lowerEnd:down.upperEnd,upperEnd:down.lowerEnd});
+   continue;
   }
-  if(profile==='T1'||profile==='T2'){
-   const floors=profile==='T1'?['B1','1F','2F','3F','4F']:['B2','B1','1F','2F','3F','4F','5F'];
-   for(const core of profile==='T1'?t1VerticalCores(b,i):t2VerticalCores(b,i)){
-    const upperLabel=profile==='T1'&&i===2?'3F 出境與登機門  DEPARTURES':`${floors[i+1]}  樓上  UP`;
-    const lowerLabel=core.restricted?'1F 行李提領  BAGGAGE CLAIM':`${floors[i]}  樓下  DOWN`;
-    sign(parent,upperLabel,core.x,from+2.55,core.z-core.direction*(run/2+.95),4.6,'#2b5396',core.direction>0?Math.PI:0,.62);
-    sign(parent,lowerLabel,core.x,to+2.55,core.z+core.direction*(run/2+.95),4.6,'#2b5396',core.direction>0?0:Math.PI,.62);
-   }
+  const floors=profile==='T1'?['B1','1F','2F','3F','4F']:['B2','B1','1F','2F','3F','4F','5F'];
+  const run=escalatorRun(to-from),metro=profile==='T2'&&i===0;
+  for(const core of profile==='T1'?t1VerticalCores(b,i):t2VerticalCores(b,i)){
+   flights.push(...escalatorLanes(core,from,to));
+   const upperLabel=metro?'1F 入境大廳  ARRIVALS':profile==='T1'&&i===2?'3F 出境與登機門  DEPARTURES':`${floors[upperIndex]}  樓上  UP`;
+   const lowerLabel=metro?'B2 機場捷運  AIRPORT MRT':core.restricted?'1F 行李提領  BAGGAGE CLAIM':`${floors[i]}  樓下  DOWN`;
+   sign(parent,upperLabel,core.x,from+2.55,core.z-core.direction*(run/2+.95),4.6,'#2b5396',core.direction>0?Math.PI:0,.62);
+   sign(parent,lowerLabel,core.x,to+2.55,core.z+core.direction*(run/2+.95),4.6,'#2b5396',core.direction>0?0:Math.PI,.62);
   }
  }
- batch(parent,treadMat,treads);batch(parent,riserMat,risers);batch(parent,grooveMat,grooves);batch(parent,landingMat,landings);batch(parent,combMat,combPlates);batchX(parent,skirtMat,skirts);batchX(parent,glassMat,glassRails);batchX(parent,handrailMat,handrails);
+ buildEscalators(parent,flights);
 
  // Two glazed lift shafts remain at the published public-service sides of each
  // plan. Show the repeated landing doors and call stations at every served floor.
@@ -396,9 +364,9 @@ function terminal1CheckIn(parent:THREE.Object3D,b:TerminalBounds,y:number){
   const {x,z,first,last}=bank;
   box(parent,long,.65,1.5,x,y+.4,z,belt);t1CheckInCanopy(parent,x,y,z,long);
   for(let dx=-long/2+1;dx<long/2-1;dx+=.48)rollers.push({x:x+dx,y:y+.75,z,sx:.045,sy:.035,sz:1.25});
-  for(const side of [-1,1]){
+  for(const side of [-1,1] as const){
    for(let station=0;station<T1_PUBLIC_HALL.stationsPerFace;station++){
-    const deskX=x+(station-(T1_PUBLIC_HALL.stationsPerFace-1)/2)*T1_PUBLIC_HALL.stationSpacing,deskZ=z+side*2.48;
+    const {x:deskX,z:deskZ}=t1CheckInDesk(bank,side,station);
     bases.push({x:deskX,y:y+.49,z:deskZ,sx:1.35,sy:.86,sz:1.13});
     tops.push({x:deskX,y:y+.96,z:deskZ,sx:1.5,sy:.12,sz:1.3});
     bagBelts.push({x:deskX+.94,y:y+.38,z:deskZ-side*.1,sx:.66,sy:.16,sz:1.58});
@@ -408,13 +376,12 @@ function terminal1CheckIn(parent:THREE.Object3D,b:TerminalBounds,y:number){
     displayFaces.push({x:deskX,y:y+3.0,z:z+side*2.8,sx:.94,sy:.54,sz:.025});
    }
    counterNumberSign(parent,String(side<0?first:last),x+long/2-2.7,y+3.02,z+side*2.85,1.65,1.05);
-   for(const queueOffset of [6.1,9.3]){
-    const queueZ=z+side*queueOffset;
-    for(let lane=0;lane<7;lane++){
-     const px=x-long/2+3+lane*(long-6)/6;
-     queuePosts.push({x:px,y:y+.51,z:queueZ,sx:.075,sy:1.02,sz:.075});
-     if(lane<6)queueRails.push({x:px+(long-6)/12,y:y+.86,z:queueZ,sx:(long-6)/6-.12,sy:.045,sz:.035});
-    }
+  }
+  for(const rail of t1CheckInQueueSpans(bank)){
+   for(let lane=0;lane<7;lane++){
+    const pitch=rail.width/6,px=rail.x-rail.width/2+lane*pitch;
+    queuePosts.push({x:px,y:y+.51,z:rail.z,sx:.075,sy:1.02,sz:.075});
+    if(lane<6)queueRails.push({x:px+pitch/2,y:y+.86,z:rail.z,sx:pitch-.12,sy:.045,sz:.035});
    }
   }
  }
@@ -967,7 +934,7 @@ function securityHall(parent:THREE.Object3D,b:TerminalBounds,y:number,z:number,l
   sign(parent,label,b.x,y+(b.height<8?4.4:5.2),z-13,signWidth,accent);
 }
 function immigrationHall(parent:THREE.Object3D,b:TerminalBounds,y:number,z:number,booths=9,centerX=b.x,arrivalQueue=false,label='IMMIGRATION  證照查驗'){
- const {desks,windows,posts,gates}=passportFixtures(b.width,booths,centerX,z,label.startsWith('DEPARTURE'));
+ const {desks,windows,posts,gates}=passportFixtures(b.width,booths,centerX,z);
  const immigrationGlass=new THREE.MeshPhysicalMaterial({color:'#b8cbc7',roughness:.2,metalness:.035,transparent:true,opacity:.28,depthWrite:false,side:THREE.DoubleSide});immigrationGlass.forceSinglePass=true;
  if(arrivalQueue){
   // Low belt barriers guide arrivals through the 3F passport-control queue,
@@ -981,13 +948,117 @@ function immigrationHall(parent:THREE.Object3D,b:TerminalBounds,y:number,z:numbe
  batch(parent,immigrationGlass,fixtureItems(windows,y+2.25,2.7));batch(parent,queuePost,fixtureItems(posts,y+.62,1.24));batch(parent,accentBlue,fixtureItems(gates,y+1.05,2.1));
  sign(parent,arrivalQueue?'IMMIGRATION  證照查驗':label,centerX,y+4.7,z-4,Math.min(16,b.width*.12),'#719da0');
 }
-/** T2 departure passport control follows security and precedes the airside passage. */
-function terminal2DepartureImmigration(parent:THREE.Object3D,b:TerminalBounds,y:number,z:number){
- immigrationHall(parent,b,y,z,T2_CHECKPOINTS.departure.desks,b.x,false,'DEPARTURE IMMIGRATION  出境證照查驗');
- // Paired low belt rails form distinct walk-up lanes without closing the
- // cross-aisles at the entrance or the booth frontage.
- const {ends,rails}=passportQueue(b.width,b.x,z,true);
- batch(parent,queuePost,fixtureItems(ends,y+.57,1.14));batch(parent,steel,fixtureItems(rails,y+.92,.06));
+function checkpointQueue(parent:THREE.Object3D,y:number,rails:BuildingRect[]){
+ batch(parent,material('#462a2b',.78,.02),fixtureItems(rails,y+.91,.065));
+ const posts=rails.flatMap(rail=>[-1,1].map(end=>({...rail,z:rail.z+end*(rail.depth/2-.05),depth:.09})));
+ batch(parent,queuePost,fixtureItems(posts,y+.51,1.02));
+}
+
+const checkpointOval=new THREE.SphereGeometry(1,12,8);
+function passportStaff(parent:THREE.Object3D,booths:BuildingRect[]){
+ const uniform=material('#252f40',.84),skin=material('#b98e74',.84),hair=material('#292823',.91);
+ const body=booths.map(b=>({x:b.x,y:1.26,z:b.z+.22,sx:.132,sy:.216,sz:.215}));
+ const heads=booths.map(b=>({x:b.x-.022,y:1.615,z:b.z+.21,sx:.096,sy:.121,sz:.093}));
+ instances(parent,checkpointOval,uniform,body);
+ instances(parent,checkpointOval,skin,heads);
+ instances(parent,checkpointOval,hair,heads.map(h=>({...h,x:h.x+.025,y:h.y+.054,sx:.089,sy:.076,sz:.094})));
+ batch(parent,pillar,body.map(b=>({x:b.x-.127,y:1.381,z:b.z-.081,sx:.022,sy:.035,sz:.071})));
+}
+
+function departureGateDirectory(parent:THREE.Object3D,x:number,y:number,z:number,terminal:DepartureTerminal){
+ const first=terminal==='T1',left=first?'A':'D',right=first?'B':'C',width=8.7,height=.85,rotation=-Math.PI/2;
+ const texture=canvasTexture(1024,128,ctx=>{
+  ctx.fillStyle=first?'#243f8c':'#244569';ctx.fillRect(0,0,1024,128);
+  ctx.strokeStyle='#92b2c9';ctx.lineWidth=2;ctx.strokeRect(5,5,1014,118);
+  ctx.fillStyle='#c5dbe7';ctx.fillRect(511,18,2,92);
+  ctx.fillStyle='#fff';ctx.textAlign='center';ctx.font='bold 58px Arial';ctx.fillText('←',62,83);ctx.fillText('→',962,83);
+  ctx.font='bold 43px Microsoft JhengHei,Arial';ctx.fillText(`${left} 區登機門`,279,60);ctx.fillText(`${right} 區登機門`,744,60);
+  ctx.font='bold 20px Arial';ctx.fillText(`GATES ${left}`,279,89);ctx.fillText(`GATES ${right}`,744,89);
+ });
+ const casework=box(parent,width+.07,height+.07,.13,x,y,z,screen,rotation);casework.castShadow=false;
+ const face=new THREE.Mesh(new THREE.PlaneGeometry(width,height),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+ face.position.set(x-.071,y,z);face.rotation.y=rotation;face.userData.staticTerminalSign=true;parent.add(face);
+ const hanger=first?.87:2.45;
+ batch(parent,steel,[-1,1].map(side=>({x,y:y+height/2+hanger/2,z:z+side*width*.39,sx:.035,sy:hanger,sz:.035})));
+}
+
+function buildDepartureProcessing(parent:THREE.Object3D,b:TerminalBounds,y:number,terminal:DepartureTerminal){
+ const {security,passport,partitions}=departureCheckpointLayout(b,terminal);
+ const stationGroup=(origin:{x:number;z:number},name:string)=>{
+  const group=new THREE.Group();group.name=name;group.position.set(origin.x,y,origin.z);group.rotation.y=Math.PI/2;parent.add(group);return group;
+ };
+ const screening=stationGroup(security,`${terminal} Departure security`);
+ const inspector=stationGroup(passport,`${terminal} Outbound passport control`);
+ const blueGrey=material('#556b78',.51,.2),equipmentSteel=material('#89959b',.52,.23),trayPlastic=material('#697675',.7,.055);
+ const glazing=new THREE.MeshPhysicalMaterial({color:'#b6c9ca',roughness:.25,metalness:.06,transparent:true,opacity:.31,depthWrite:false,forceSinglePass:true});
+ const beltBeds=security.lanes.map(lane=>lane.belt);
+ batch(screening,equipmentSteel,fixtureItems(beltBeds,.41,.71));
+ batch(screening,belt,beltBeds.flatMap(bed=>[
+  {x:bed.x,y:.135,z:bed.z,sx:bed.width-.12,sy:.24,sz:bed.depth-.06},
+  {x:bed.x,y:.773,z:bed.z,sx:bed.width-.12,sy:.048,sz:bed.depth-.1},
+ ]));
+ batch(screening,beltRoller,beltBeds.flatMap(bed=>Array.from({length:48},(_,i)=>({
+  x:bed.x,y:.81,z:bed.z-4.51+i*.19,sx:1.20,sy:.045,sz:.12,
+ }))));
+ batch(screening,steel,beltBeds.flatMap(bed=>[-1,1].map(side=>({
+  x:bed.x+side*(bed.width/2-.035),y:.822,z:bed.z,sx:.07,sy:.069,sz:bed.depth,
+ }))));
+ batch(screening,blueGrey,fixtureItems(security.lanes.map(lane=>lane.scanner),1.34,1.15));
+ batch(screening,screen,security.lanes.flatMap(({scanner})=>[-1,1].map(end=>({
+  x:scanner.x,y:1.25,z:scanner.z+end*(scanner.depth/2+.012),sx:1.23,sy:.72,sz:.045,
+ }))));
+ const trays=security.lanes.flatMap(({belt})=>[-3.85,-3.04,3.82,4.43].map((z,index)=>({x:belt.x,z,y:.861+(index%2)*.028})));
+ batch(screening,trayPlastic,trays.flatMap(({x,y,z})=>[
+  {x,y,z,sx:.73,sy:.029,sz:.54},
+  ...[-1,1].flatMap(side=>[
+   {x:x+side*.369,y:y+.033,z,sx:.038,sy:.057,sz:.57},
+   {x,y:y+.033,z:z+side*.268,sx:.74,sy:.057,sz:.038},
+  ]),
+ ]));
+ batch(screening,accentRed,trays.map(({x,y,z})=>({x,y:y+.034,z:z-.291,sx:.12,sy:.022,sz:.009})));
+ batch(screening,steel,security.lanes.flatMap(({x,portal})=>[
+  ...fixtureItems(portal,1.12,2.24),{x,y:2.24,z:SECURITY_PORTAL,sx:2.05,sy:.22,sz:.25},
+ ]));
+ batch(screening,accentRed,security.lanes.map(({x})=>({x:x+.94,y:2.17,z:SECURITY_PORTAL-.14,sx:.08,sy:.055,sz:.025})));
+ checkpointQueue(screening,0,security.lanes.map(lane=>lane.queue));
+ sign(screening,'SECURITY CHECK  安全檢查',0,3.6,-10.8,10.2,'#b69b65',Math.PI,.97);
+ for(const {x,number} of security.lanes)sign(screening,`安檢  ${number}`,x,2.75,SECURITY_PORTAL-.38,1.9,'#a64647',Math.PI,.53);
+
+ const booths=passport.lanes.map(lane=>lane.booth);
+ batch(inspector,blueGrey,fixtureItems(booths,.61,1.22));
+ batch(inspector,belt,fixtureItems(booths.map(booth=>({...booth,width:booth.width-.04,depth:booth.depth-.05})),.078,.15));
+ batch(inspector,steel,fixtureItems(booths,2.37,.14));
+ batch(inspector,glazing,booths.flatMap(booth=>[
+  {x:booth.x-booth.width/2+.04,y:1.90,z:booth.z+.3,sx:.055,sy:.85,sz:booth.depth-.72},
+  {x:booth.x+booth.width/2-.04,y:1.77,z:booth.z+.01,sx:.055,sy:1.1,sz:booth.depth-.15},
+  {x:booth.x,y:1.83,z:booth.z+booth.depth/2-.04,sx:booth.width,sy:1.0,sz:.055},
+ ]));
+ batch(inspector,equipmentSteel,booths.flatMap(booth=>[-1,1].flatMap(side=>[-1,1].map(end=>({
+  x:booth.x+side*(booth.width/2-.045),y:1.76,z:booth.z+end*(booth.depth/2-.045),sx:.085,sy:1.12,sz:.085,
+ })))));
+ batch(inspector,equipmentSteel,booths.map(booth=>({
+  x:booth.x-booth.width/2+.04,y:1.476,z:booth.z+.3,sx:.062,sy:.058,sz:booth.depth-.72,
+ })));
+ batch(inspector,pillar,booths.map(booth=>({x:booth.x-booth.width/2+.095,y:1.22,z:-.62,sx:.24,sy:.075,sz:.92})));
+ batch(inspector,screen,booths.map(booth=>({x:booth.x-.53,y:1.34,z:-.57,sx:.28,sy:.09,sz:.25})));
+ batch(inspector,steel,fixtureItems(passport.lanes.map(lane=>lane.gate),.53,1.06));
+ checkpointQueue(inspector,0,passport.lanes.map(lane=>lane.queue));
+ sign(inspector,'DEPARTURE IMMIGRATION  出境證照查驗',0,3.62,-7.65,13.8,'#83a8b2',Math.PI,.97);
+ for(const {x,number} of passport.lanes)sign(inspector,`人工查驗  ${number}`,x,2.74,-1.25,1.98,'#779da7',Math.PI,.51);
+ passportStaff(inspector,[booths[passport.passengerLane],booths[passport.passengerLane-1]]);
+ const directory=checkpointPoint(passport,passport.lanes[passport.passengerLane].x,7);
+ departureGateDirectory(parent,directory.x,y+2.87,directory.z,terminal);
+
+ batch(parent,glazing,fixtureItems(partitions,y+1.73,3.44));
+ batch(parent,steel,fixtureItems(partitions,y+.10,.20));
+ batch(parent,steel,fixtureItems(partitions,y+1.01,.061));
+ batch(parent,steel,partitions.flatMap(panel=>{
+  const alongX=panel.width>panel.depth,length=alongX?panel.width:panel.depth,bays=Math.ceil(length/4.35);
+  return Array.from({length:bays+1},(_,i)=>{
+   const offset=(i/bays-.5)*length;
+   return {x:panel.x+(alongX?offset:0),y:y+1.72,z:panel.z+(alongX?0:offset),sx:.08,sy:3.44,sz:.08};
+  });
+ }));
 }
 function roundedRect(path:THREE.Shape|THREE.Path,w:number,h:number,r:number){const x=w/2,y=h/2;path.moveTo(-x+r,-y);path.lineTo(x-r,-y);path.quadraticCurveTo(x,-y,x,-y+r);path.lineTo(x,y-r);path.quadraticCurveTo(x,y,x-r,y);path.lineTo(-x+r,y);path.quadraticCurveTo(-x,y,-x,y-r);path.lineTo(-x,-y+r);path.quadraticCurveTo(-x,-y,-x+r,-y);}
 function roundedTerminalPrism(width:number,length:number,radius:number,height:number){const outline=new THREE.Shape();roundedRect(outline,width,length,radius);const geometry=new THREE.ExtrudeGeometry(outline,{depth:height,bevelEnabled:true,bevelSegments:2,bevelSize:.055,bevelThickness:.055,curveSegments:8});geometry.rotateX(-Math.PI/2);return geometry;}
@@ -1263,8 +1334,11 @@ function arrivalLobby(parent:THREE.Object3D,b:TerminalBounds,y:number,z:number,b
  if(includePlanters){const planters:Item[]=[];for(let i=0;i<8;i++)planters.push({x:b.x+(i-3.5)*Math.min(16,b.width/9),y:y+.65,z:z+62,sx:2.4,sy:1.3,sz:2.4,color:'#657b63'});batch(parent,material('#77735d',.86),planters);}
 }
 /** West-side public arrival passage separated from the baggage reclaim hall. */
-function terminal1ArrivalPassage(parent:THREE.Object3D,b:TerminalBounds,hall:TerminalBounds,y:number){
- const floor=new THREE.Mesh(new THREE.PlaneGeometry(hall.width,hall.depth),terminalFloor('T1','arrivals'));floor.rotation.x=-Math.PI/2;floor.position.set(hall.x,T1_FLOOR_LEVELS[1]+.027,hall.z);floor.receiveShadow=true;floor.castShadow=false;parent.add(floor);
+function terminal1ArrivalPassage(parent:THREE.Object3D,b:TerminalBounds,hall:TerminalBounds,y:number,openings:readonly BuildingRect[]){
+ for(const panel of solidSlabPanels(hall,openings)){
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(panel.width,panel.depth),terminalFloor('T1','arrivals'));
+  floor.rotation.x=-Math.PI/2;floor.position.set(panel.x,T1_FLOOR_LEVELS[1]+.027,panel.z);floor.receiveShadow=true;parent.add(floor);
+ }
  addPublicHallFloorBands(parent,b,T1_FLOOR_LEVELS[1],'T1','arrivals');
  buildT1ArrivalEnvelope(parent,b,hall,y,sign);
  const structure=t1ArrivalStructure(b);
@@ -2235,12 +2309,12 @@ function terminal1BasementLift(parent:THREE.Object3D,x:number,y:number,z:number,
  box(parent,.1,2.34,.94,x+facing*.31,y+1.17,z-.5,door);box(parent,.1,2.34,.94,x+facing*.31,y+1.17,z+.5,door);
  box(parent,.06,.34,.42,x+facing*.39,y+2.72,z,indicator);sign(parent,'LIFT  電梯',x+facing*.43,y+3.36,z,3.2,'#66847c',facing*Math.PI/2,.52);
 }
-function terminal1Basement(parent:THREE.Object3D,b:TerminalBounds,floorY:number){
+function terminal1Basement(parent:THREE.Object3D,b:TerminalBounds,floorY:number,openings:readonly BuildingRect[]){
  const ceilingY=T1_FLOOR_LEVELS[1]-.17-.17-.012,ceilingTexture=canvasTexture(512,512,ctx=>{
   ctx.fillStyle='#c8cbc5';ctx.fillRect(0,0,512,512);
-  for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){ctx.fillStyle=((x+y)/128)%2===0?'rgba(255,255,248,.13)':'rgba(55,64,60,.035)';ctx.fillRect(x+2,y+2,124,124);}
-  ctx.strokeStyle='rgba(74,84,79,.2)';ctx.lineWidth=2;for(let p=0;p<=512;p+=128){ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,512);ctx.moveTo(0,p);ctx.lineTo(512,p);ctx.stroke();}
- });ceilingTexture.wrapS=ceilingTexture.wrapT=THREE.RepeatWrapping;ceilingTexture.repeat.set((b.width-3)/4.8,(b.depth-4)/4.8);ceilingTexture.anisotropy=8;
+  for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){ctx.fillStyle=((x+y)/128)%2===0?'rgba(255,255,248,.060)':'rgba(55,64,60,.018)';ctx.fillRect(x+2,y+2,124,124);}
+  ctx.strokeStyle='rgba(74,84,79,.13)';ctx.lineWidth=2;for(let p=0;p<=512;p+=128){ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,512);ctx.moveTo(0,p);ctx.lineTo(512,p);ctx.stroke();}
+ });ceilingTexture.wrapS=ceilingTexture.wrapT=THREE.RepeatWrapping;ceilingTexture.anisotropy=8;
  // The floor map does not publish a reflected-ceiling plan. Use a restrained
  // service-floor cassette ceiling so the basement reads as an enclosed public
  // corridor, with discrete crosswise luminaires rather than a black void.
@@ -2249,20 +2323,10 @@ function terminal1Basement(parent:THREE.Object3D,b:TerminalBounds,floorY:number)
   retainingWall=new THREE.MeshStandardMaterial({color:'#aeb3ad',roughness:.9,metalness:.015,side:THREE.DoubleSide}),
   retainingBase=new THREE.MeshStandardMaterial({color:'#7e8883',roughness:.84,metalness:.02,side:THREE.DoubleSide}),
   joint=new THREE.MeshStandardMaterial({color:'#929994',roughness:.92,metalness:.005,side:THREE.DoubleSide});
- const holes=t1EscalatorOpenings(b,1).map(r=>buildingRectEdges(r)).sort((a,c)=>a.near-c.near);
- const left=b.x-halfWallWidth,right=b.x+halfWallWidth;
- const ceilingPanel=(x0:number,x1:number,z0:number,z1:number)=>{
-  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),ceilingMaterial);
-  ceiling.rotation.x=Math.PI/2;ceiling.position.set((x0+x1)/2,ceilingY-.08,(z0+z1)/2);parent.add(ceiling);
- };
- let start=b.z-halfWallDepth;
- for(const hole of holes){
-  ceilingPanel(left,right,start,hole.near);
-  ceilingPanel(left,hole.left,hole.near,hole.far);
-  ceilingPanel(hole.right,right,hole.near,hole.far);
-  start=hole.far;
+ for(const panel of solidSlabPanels({x:b.x,z:b.z,width:wallWidth,depth:wallDepth},openings)){
+  const ceiling=new THREE.Mesh(new THREE.PlaneGeometry(panel.width,panel.depth),ceilingMaterial);
+  ceiling.rotation.x=Math.PI/2;ceiling.position.set(panel.x,ceilingY-.08,panel.z);parent.add(ceiling);
  }
- ceilingPanel(left,right,start,b.z+halfWallDepth);
  // Retain the cut below grade. Without these boundary walls the low camera
  // sees the regional terrain edge behind the shop bays as an open horizon.
  for(const side of [-1,1]){
@@ -2301,13 +2365,16 @@ function terminal1(parent:THREE.Object3D,b:TerminalBounds,mats:TerminalMaterials
  // The official 2F diagram is an H-shaped public floor: a narrow longitudinal
  // spine links north/south galleries around two large open-to-below side bays.
  const levels=[...T1_FLOOR_LEVELS],floor1=levels[1],floor2=levels[2],floor3=levels[3],floor4=levels[4],atrium:DeckOpeningLayout={fromLevel:2,toLevel:3,openings:t1SecondFloorVoids(b.x,b.z,b.width,b.depth)},finishes=deckFinishes('T1',mats);
+ const metro=terminal1MetroLayout(b),entryOpenings=[...t1EscalatorOpenings(b,1),metro.terminalBank.opening];
  addDecks(parent,b,levels.slice(0,3),mats.concrete,.16,atrium,finishes,undefined,new Map([[1,terminalFloor('T1','checkin')]]),
-  new Map([[1,t1EscalatorOpenings(b,1)],[2,t1EscalatorOpenings(b,2)]]));
+  new Map([[0,[metro.basementBank.opening]],[1,entryOpenings],[2,t1EscalatorOpenings(b,2)]]));
  // The section shows an occupied central 3F deck with lower outer wings,
  // rather than an entire building-width floor covering the renewed hall.
  addDecks(parent,{...b,width:b.width*T1_PUBLIC_HALL.thirdFloorWidthRatio},[floor3],mats.concrete,.16,undefined,finishes,undefined,undefined,new Map([[0,t1EscalatorOpenings(b,3)]]));
  const upperSupports=t1UpperServiceSupports(b.x,b.z,b.width,b.depth).map(p=>({x:p.x,y:(floor3+floor4)/2,z:p.z,sx:.46,sy:floor4-floor3,sz:.46}));batch(parent,finishes.structure,upperSupports);
- terminalAtriumEdgeDetail(parent,atrium,levels.slice(0,3),'T1');terminal1FourthFloor(parent,b,levels[4],finishes);addStructure(parent,b,finishes.structure,'T1',levels[0]);verticalCirculation(parent,b,levels,'T1');terminal1Basement(parent,b,levels[0]);t1PublicHallCeilings(parent,b,floor1);
+ terminalAtriumEdgeDetail(parent,atrium,levels.slice(0,3),'T1');terminal1FourthFloor(parent,b,levels[4],finishes);addStructure(parent,b,finishes.structure,'T1',levels[0]);
+ verticalCirculation(parent,b,levels,'T1');terminal1Basement(parent,b,levels[0],entryOpenings);t1PublicHallCeilings(parent,b,floor1);
+ buildTerminal1Metro(parent,b,metro);
  // The airport's visitor guide places T1's Departure Hall and counter 10 on
  // 1F; this public level shares the arrival, customs and meeting facilities.
  terminal1CheckIn(parent,b,floor1+.025);terminal1DepartureLandmark(parent,b,floor1+.025);
@@ -2316,7 +2383,7 @@ function terminal1(parent:THREE.Object3D,b:TerminalBounds,mats:TerminalMaterials
  baggageClaim(parent,b,floor1+.025,b.z,6,'z',b.x+b.width*T1_PUBLIC_HALL.baggageXRatio);
  const arrivalBounds={...b,...t1ArrivalHallBounds(b.x,b.z,b.width,b.depth)};
  terminal1FirstFloorServices(parent,arrivalBounds,floor1+.025);
- terminal1ArrivalPassage(parent,b,arrivalBounds,floor1+.025);
+ terminal1ArrivalPassage(parent,b,arrivalBounds,floor1+.025,entryOpenings);
  // 2F is the mapped public retail/service gallery; the larger controlled
  // immigration and departure functions remain on the separate 3F level.
  terminal1MappedPublicServices(parent,b,floor2+.25,'2F');
@@ -2324,7 +2391,10 @@ function terminal1(parent:THREE.Object3D,b:TerminalBounds,mats:TerminalMaterials
   // The 3F public map names specific retailers and service cores; preserve the
   // broad central route and fit those landmarks into the mapped side zones.
   terminal1MappedPublicServices(parent,b,floor3+.25,'3F');terminal1ThirdFloorCheckIn(parent,b,floor3+.25);terminal1HallPlanters(parent,b,floor3+.25);
- securityHall(parent,b,floor3+.25,b.z+43,6);seating(parent,b,floor3+.25,b.z+64,4,11,true);flightBoards(parent,b,floor3+.25,b.z+82);
+ securityHall(parent,b,floor3+.25,b.z+43,6,'#86b9b8','TRANSFER SECURITY  轉機安檢');
+ buildDepartureProcessing(parent,b,floor3+.025,'T1');seating(parent,b,floor3+.25,b.z+64,4,11,true);flightBoards(parent,b,floor3+.25,b.z+82);
+ sign(parent,'DEPARTURES  出境大廳  ↑  3F',b.x+7,floor1+3.35,b.z-29.4,7.4,'#5266bd',0,.74);
+ sign(parent,'DEPARTURES  出境大廳  ↑  3F',b.x+7,floor2+3.06,b.z-49.7,7.4,'#5266bd',0,.74);
  sign(parent,'GATES A  A 區登機門',b.x,floor3+2.66,b.z-b.depth/2+1.4,8.2,'#2b5396',0,.72);
  sign(parent,'GATES B  B 區登機門',b.x,floor3+2.63,b.z+b.depth/2-1.4,8.2,'#2b5396',Math.PI,.72);
  terminal1Lounge(parent,b,floor4+.25);
@@ -2418,29 +2488,17 @@ function terminal2BasementShop(parent:THREE.Object3D,b:TerminalBounds,y:number,s
 }
 /** T2's mapped B2 passenger passage connects the dining strip to the MRT side. */
 function terminal2Basement(parent:THREE.Object3D,b:TerminalBounds,floorY:number,b1Y:number){
- const lowerFloor=terminalFloor('T2','lower'),aisleX=t2BasementAisleX(b.x,b.width),fullWidth=b.width-3,fullDepth=b.depth-4,
+ const aisleX=t2BasementAisleX(b.x,b.width),fullWidth=b.width-3,fullDepth=b.depth-4,
   westX=b.x-fullWidth/2,eastX=b.x+fullWidth/2,northZ=b.z-fullDepth/2,southZ=b.z+fullDepth/2,
   ceilingBottom=b1Y-.34,bottom=floorY+.05,wallHeight=ceilingBottom-bottom,wallY=(bottom+ceilingBottom)/2,
   wall=new THREE.MeshStandardMaterial({color:'#8a908c',roughness:.82,metalness:.015,side:THREE.DoubleSide}),
-  wallEdge=new THREE.MeshStandardMaterial({color:'#aeb3ad',roughness:.68,metalness:.045,side:THREE.DoubleSide}),mrt= T2_BASEMENT_LAYOUT.mrtLink,
-  linkZ=b.z+mrt.zOffset,openingHalf=mrt.width/2+.7,portalX=westX-mrt.length;
- // Retaining walls close the below-grade hall; the west opening is the mapped
- // passenger connection toward Airport MRT. No unmapped B1 tenant fit-out is added.
+  wallEdge=new THREE.MeshStandardMaterial({color:'#aeb3ad',roughness:.68,metalness:.045,side:THREE.DoubleSide}),
+  connection=buildingRectEdges(terminal2MetroLayout(b).gallery);
+ // Retaining walls stop at the shared threshold to the public transfer gallery.
  box(parent,fullWidth,wallHeight,.48,b.x,wallY,northZ,wall);box(parent,fullWidth,wallHeight,.48,b.x,wallY,southZ,wall);box(parent,.48,wallHeight,fullDepth,eastX,wallY,b.z,wall);
- const leftEnd=linkZ-openingHalf,rightStart=linkZ+openingHalf;
+ const leftEnd=connection.near,rightStart=connection.far;
  if(leftEnd>northZ)box(parent,.48,wallHeight,leftEnd-northZ,westX,wallY,(northZ+leftEnd)/2,wall);
  if(southZ>rightStart)box(parent,.48,wallHeight,southZ-rightStart,westX,wallY,(rightStart+southZ)/2,wall);
- // A short, enclosed transfer passage ends in a glazed MRT wayfinding portal.
- const linkX=westX-mrt.length/2,linkCeilingY=b1Y-.17,linkFloor=new THREE.Mesh(new THREE.PlaneGeometry(mrt.length,mrt.width),lowerFloor);
- box(parent,mrt.length,.18,mrt.width,linkX,floorY-.09,linkZ,wallEdge);linkFloor.rotation.x=-Math.PI/2;linkFloor.position.set(linkX,floorY+.018,linkZ);linkFloor.receiveShadow=true;parent.add(linkFloor);
- box(parent,mrt.length,wallHeight,.34,linkX,wallY,linkZ-mrt.width/2,wall);box(parent,mrt.length,wallHeight,.34,linkX,wallY,linkZ+mrt.width/2,wall);
- box(parent,mrt.length,.34,mrt.width,linkX,linkCeilingY,linkZ,wallEdge);
- const portalSide=material('#485b59',.5,.12),portalGlass=new THREE.MeshPhysicalMaterial({color:'#668d8a',roughness:.23,metalness:.08,transparent:true,opacity:.72,side:THREE.DoubleSide});
- for(const side of [-1,1])box(parent,.45,wallHeight,(mrt.width-10)/2,portalX,wallY,linkZ+side*(mrt.width/2- (mrt.width-10)/4),portalSide);
- box(parent,.45,wallHeight-3.3,10,portalX,wallY+1.65,linkZ,portalSide);
- const door=new THREE.Mesh(new THREE.PlaneGeometry(9.2,3.25),portalGlass);door.position.set(portalX+.25,floorY+1.67,linkZ);door.rotation.y=Math.PI/2;door.castShadow=false;parent.add(door);
- box(parent,.18,3.1,.1,portalX+.38,floorY+1.58,linkZ-4.45,steel);box(parent,.18,3.1,.1,portalX+.38,floorY+1.58,linkZ+4.45,steel);
- sign(parent,'A12  AIRPORT MRT  機場捷運',portalX+1.05,floorY+4.12,linkZ,15,'#2d8b83',Math.PI/2,1.02);
  // North-end ATM/AED markers and the long shop aisle follow the airport map.
  const atmX=b.x+T2_BASEMENT_LAYOUT.atm.dx,atmZ=b.z+T2_BASEMENT_LAYOUT.atm.dz,atmBody=material('#4c5c5b',.36,.23),atmScreen=new THREE.MeshStandardMaterial({color:'#14343b',emissive:'#27616a',emissiveIntensity:.36,roughness:.3});
  box(parent,1.2,2.15,.88,atmX,floorY+1.08,atmZ,atmBody);box(parent,.7,.78,.08,atmX-.65,floorY+1.58,atmZ,atmScreen);
@@ -2732,8 +2790,13 @@ function terminal2(parent:THREE.Object3D,b:TerminalBounds,mats:TerminalMaterials
  terminal2ReclaimCeiling(parent,reclaim,arrivalCeilingY,reclaimOpenings);
  terminalAtriumEdgeDetail(parent,atrium,levels,'T2');terminalAtriumEdgeDetail(parent,{fromLevel:3,toLevel:4,openings:publicVoids},levels,'T2');
  addStructure(parent,b,finishes.structure,'T2',levels[0]);verticalCirculation(parent,b,levels,'T2');terminal2Basement(parent,b,levels[0],levels[1]);
+ buildTerminal2Metro(parent,b);
  buildT2BaggageClaim(parent,b,sign,carouselLoopGeometry);buildT2Customs(parent,b,sign);buildT2PublicArrivals(parent,b,sign);buildT2ArrivalCurbside(parent,b,mats.glass,sign);
- const publicHall=placeBuildingRect(b,T2_SECTION.publicHall),publicFloor=new THREE.Mesh(new THREE.PlaneGeometry(publicHall.width,publicHall.depth),terminalFloor('T2','arrivals'));publicFloor.rotation.x=-Math.PI/2;publicFloor.position.set(publicHall.x,levels[2]+.027,publicHall.z);publicFloor.receiveShadow=true;publicFloor.castShadow=false;parent.add(publicFloor);
+ const publicHall=placeBuildingRect(b,T2_SECTION.publicHall);
+ for(const panel of solidSlabPanels(publicHall,levelOpenings.get(2)??[])){
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(panel.width,panel.depth),terminalFloor('T2','arrivals'));
+  mesh.rotation.x=-Math.PI/2;mesh.position.set(panel.x,levels[2]+.027,panel.z);mesh.receiveShadow=true;parent.add(mesh);
+ }
  addPublicHallFloorBands(parent,b,levels[2],'T2','arrivals');
  // The original art meshes are retained at human scale. A rigid rotation
  // moves the reclaim works to the airside wall without mirroring their text.
@@ -2744,24 +2807,16 @@ function terminal2(parent:THREE.Object3D,b:TerminalBounds,mats:TerminalMaterials
  terminal2TransferServices(parent,b,levels[3]+.025);securityHall(parent,{...b,x:b.x+24,width:80,height:5.74},levels[3]+.025,b.z+122,4,'#86b9b8','TRANSFER SECURITY  轉機安檢');
  // JAL's arrival plan explicitly identifies 2F passport control followed by
  // the descent to 1F baggage/customs. It is not another departure bank on 3F.
- for(const dz of T2_CHECKPOINTS.arrival.rows){
+ for(const dz of T2_ARRIVAL_CHECKPOINT.rows){
   const processing=new THREE.Group();processing.position.set(b.x+T2_SECTION.arrivalImmigration.x,0,b.z+dz);processing.rotation.y=Math.PI/2;parent.add(processing);
-  immigrationHall(processing,{...b,x:0,z:0,width:T2_CHECKPOINTS.arrival.width,height:5.74},levels[3]+.025,0,T2_CHECKPOINTS.arrival.desks,0,true,'ARRIVAL IMMIGRATION  入境證照查驗');
+  immigrationHall(processing,{...b,x:0,z:0,width:T2_ARRIVAL_CHECKPOINT.width,height:5.74},levels[3]+.025,0,T2_ARRIVAL_CHECKPOINT.desks,0,true,'ARRIVAL IMMIGRATION  入境證照查驗');
  }
  box(parent,.18,4.65,b.depth-2.8,b.x-18,levels[3]+2.325,b.z,material('#d5d9d2',.63,.055));
  buildT2CheckIn(parent,b,levels[4]+.025);
  addFloorContactShadows(parent,levels[4]+.031,t2StructuralColumnCenters(b.x,b.z,b.width,b.depth).map(p=>({...p,width:1.75,depth:1.75})),.30);
  t2HallEnvelope(parent,b,atrium,levels[5]);
  addPublicHallFloorBands(parent,b,levels[4],'T2','departures');
- const departureSecurity=new THREE.Group();departureSecurity.position.set(b.x+T2_SECTION.departureSecurityX,0,b.z);departureSecurity.rotation.y=Math.PI/2;parent.add(departureSecurity);securityHall(departureSecurity,{...b,x:0,z:0,width:T2_CHECKPOINTS.security.width},levels[4]+.025,0,T2_CHECKPOINTS.security.lanes);
- const departureImmigration=new THREE.Group();departureImmigration.position.set(b.x+T2_SECTION.departureImmigrationX,0,b.z);departureImmigration.rotation.y=Math.PI/2;parent.add(departureImmigration);terminal2DepartureImmigration(departureImmigration,{...b,x:0,z:0,width:T2_CHECKPOINTS.departure.width},levels[4]+.025,0);
- const glass=new THREE.MeshPhysicalMaterial({color:'#b6c9ca',roughness:.25,metalness:.06,transparent:true,opacity:.37,depthWrite:false,forceSinglePass:true});
- for(const panel of t2DeparturePartitions(b)){
-  box(parent,panel.width,3.24,panel.depth,panel.x,levels[4]+1.82,panel.z,glass);
-  box(parent,.28,.20,panel.depth,panel.x,levels[4]+.11,panel.z,steel);
-  box(parent,.14,.075,panel.depth,panel.x,levels[4]+1.02,panel.z,steel);
-  for(let z=panel.z-panel.depth/2;z<=panel.z+panel.depth/2;z+=4.35)box(parent,.19,3.43,.081,panel.x,levels[4]+1.73,z,steel);
- }
+ buildDepartureProcessing(parent,b,levels[4]+.025,'T2');
  sign(parent,'GATES D  D 區登機門',b.x+T2_SECTION.airsidePassageX,levels[4]+3.4,b.z-104,11,'#365a88',0,1);
  sign(parent,'GATES C  C 區登機門',b.x+T2_SECTION.airsidePassageX,levels[4]+3.4,b.z+104,11,'#365a88',Math.PI,1);
  terminal2DepartureRetailAndServices(parent,b,levels[4]+.025);

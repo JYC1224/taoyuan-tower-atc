@@ -97,15 +97,20 @@ export function t1LoungeColumns(room:T1WaitingRoom){
  return Array.from({length:count+1},(_,i)=>({x:room.x-span/2+span*i/count,z:-200.25,radius:.39}));
 }
 
+export function t1LoungeBoardingCounter(room:T1WaitingRoom){
+ return {x:room.kind==='shared'?room.x+room.width*.31:room.x+10,z:-202,width:6.65,depth:1.1};
+}
+
 export function t1LoungeCore(room:T1WaitingRoom){
  return {x:room.x,z:-197.2,radius:10.4,frontZ:-207.6};
 }
 
 export function t1LoungeObstacles(room:T1WaitingRoom):PassengerRect[]{
- const stairs=t1LoungeStairs(room),columns=t1LoungeColumns(room);
+ const stairs=t1LoungeStairs(room),columns=t1LoungeColumns(room),desk=t1LoungeBoardingCounter(room);
  const obstacles=[
   ...t1LoungeSeatBanks(room).map(b=>passengerRect(b.x,b.z,b.width,b.depth,.3)),
   ...columns.map(c=>passengerRect(c.x,c.z,c.radius*2,c.radius*2,.25)),
+  passengerRect(desk.x,desk.z,desk.width,desk.depth,.28),
   // The sides are solid. The 3D walker enters the slope only at its mouth.
   ...stairs.map(s=>passengerRect(s.x,s.z,s.width+.4,s.run,.2)),
   passengerRect(room.x,-200.25,room.width-10,1.05,.25),

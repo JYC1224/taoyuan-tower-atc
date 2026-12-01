@@ -28,6 +28,9 @@ import {mergeStaticInstances} from './mergeStaticInstances';
 import {mergeStaticSigns} from './mergeStaticSigns';
 import {mergeStaticMeshes} from './mergeStaticMeshes';
 import {staticShadowCasters} from './shadowReceivers';
+import {solidSlabPanels,t2EscalatorOpenings} from './terminalBuildingLayout';
+import {t1EscalatorOpenings} from './terminalCirculationLayout';
+import {terminal1MetroLayout} from './terminal1MetroLayout';
 
 export interface Environment {group:THREE.Group;graph:THREE.Group;shadowCasters:ReturnType<typeof staticShadowCasters>;screenTexture:THREE.CanvasTexture;screens:THREE.Mesh[];bridges:BridgeVisual[];vehicles:{group:THREE.Group;phase:number;speed:number;lane:number}[];windsocks:THREE.Group[];apronLightPools:THREE.InstancedMesh<THREE.BufferGeometry,THREE.MeshBasicMaterial>;distantLights:ReturnType<typeof distantScenery>;water:ReturnType<typeof createCoastalWater>;airfieldLightMaterial:THREE.ShaderMaterial;apronLensMaterial:THREE.MeshStandardMaterial;dockLightMaterial:THREE.MeshStandardMaterial;beacons:{bulb:THREE.MeshBasicMaterial;glow:THREE.PointsMaterial};windowMaterial:THREE.MeshStandardMaterial;ceilingMaterial:THREE.MeshStandardMaterial;pavementMaterials:THREE.MeshStandardMaterial[];updateScreens:(sim:SimulationAPI)=>void;updateVegetation:(time:number,windDirection:number,windSpeed:number,wetness:number)=>void}
 const concrete=surfaceMaterial('concrete','#c3c6c6'),asphalt=surfaceMaterial('asphalt','#525b63'),runwayAsphalt=surfaceMaterial('runway','#a9b5bb'),taxiPave=surfaceMaterial('concrete','#b3b8b9'),taxiAsphalt=surfaceMaterial('asphalt','#687176'),taxiMixed=surfaceMaterial('concrete','#aeb4b6'),white=material('#e1e5e5',.72),metal=material('#a4b1b8',.42,.45),glass=material('#718b9e',.48,.12),curtainGlass=terminalCurtainGlass(),cladding=terminalCladdingMaterial(),roof=material('#c5cccf',.65,.25),yellow=material('#e0b544',.78);
@@ -44,8 +47,11 @@ function yieldToBriefing(){
 
 export async function createEnvironment():Promise<Environment> {
  const group=new THREE.Group(),staticGroup=new THREE.Group(),graph=new THREE.Group();group.add(staticGroup,graph);graph.visible=false;const rand=seeded(240906),screens:THREE.Mesh[]=[],bridges:Environment['bridges']=[],vehicles:Environment['vehicles']=[];
+ const t1=terminals.find(t=>t.id==='T1')!,metro=terminal1MetroLayout(t1);
+ const groundStairwells=[...t2EscalatorOpenings(terminals.find(t=>t.id==='T2')!,2),...t1EscalatorOpenings(t1,1),
+  metro.terminalBank.opening,metro.parkingBank.opening];
  await yieldToBriefing();
- const distantLights=distantScenery(group),water=createCoastalWater(group);
+ const distantLights=distantScenery(group,groundStairwells),water=createCoastalWater(group);
  await yieldToBriefing();
  // Regional terrain is the base outside the surveyed airfield; do not cover a
  // 12.5 km square of Taoyuan with synthetic airport grass.
@@ -73,8 +79,10 @@ export async function createEnvironment():Promise<Environment> {
   for(let i=0;i<420;i++){const angle=rand()*Math.PI*2,r=180+Math.sqrt(rand())*1050,x=wx+Math.cos(angle)*r,z=wz+Math.sin(angle)*r;if(isSea(x,z)||rand()<.26)continue;const h=1.5+rand()*2.4;reeds.push({x,y:h*.5,z,sx:.55+rand()*.55,sy:h,sz:.55+rand()*.55,color:['#77875e','#89916a','#657d5b'][Math.floor(rand()*3)]});}
   const reedBatch=instances(group,new THREE.ConeGeometry(1,1,4),new THREE.MeshLambertMaterial({color:'#fff'}),reeds);reedBatch.castShadow=false;reedBatch.receiveShadow=false;
  }
- // Keep the grass top clearly below mapped apron polygons to prevent depth-buffer flicker at oblique camera angles.
- box(staticGroup,5250,.12,2500,-100,-.06,0,surfaceMaterial('grass','#748067'));
+ // The local turf, aprons and regional datum all share the arrivals shaft openings.
+ const grass=surfaceMaterial('grass','#748067');
+ for(const pad of solidSlabPanels({x:-100,z:0,width:5250,depth:2500},groundStairwells))
+  box(staticGroup,pad.width,.12,pad.depth,pad.x,-.06,pad.z,grass);
  // Roads, parking and apron outlines use mapped surface features; taxi routing stays separate.
  mappedLandside(staticGroup,concrete,asphalt,white,taxiPave);
  // Place low-rise neighborhoods at the actual mapped Dayuan, Luzhu, Shanbi and
@@ -127,15 +135,20 @@ export async function createEnvironment():Promise<Environment> {
  }
  // The airport's paired terminal concourses retain the recognizable RCTP arrangement.
  landsideDetail(staticGroup);
- for(const t of terminals){await yieldToBriefing();const apronPadTop=t.id==='T1' ? .005 : .165;box(staticGroup,t.width+145,.09,t.depth+100,t.x,apronPadTop-.045,t.z,concrete);if(t.id==='T3'||t.id==='T3-S'){completedTerminal3(staticGroup,t,curtainGlass,cladding,concrete);continue;}
+ for(const t of terminals){await yieldToBriefing();const apronPadTop=t.id==='T1' ? .005 : .165;
+  for(const pad of solidSlabPanels({...t,width:t.width+145,depth:t.depth+100},groundStairwells))
+   box(staticGroup,pad.width,.09,pad.depth,pad.x,apronPadTop-.045,pad.z,concrete);
+  if(t.id==='T3'||t.id==='T3-S'){completedTerminal3(staticGroup,t,curtainGlass,cladding,concrete);continue;}
   const bounds:TerminalBounds={x:t.x,z:t.z,width:t.width,depth:t.depth,height:t.height},terminalGates=t.id==='T3-N'?gates.filter(g=>g.terminal==='T3 North'):[],profile=t.id==='T1'||t.id==='T2'||t.id==='T3-N'?t.id:undefined;
   const terminalRoot=new THREE.Group();staticGroup.add(terminalRoot);
   buildTerminalAtrium(terminalRoot,bounds,{glass:curtainGlass,cladding,concrete,metal},terminalGates,terminalGates.some(g=>g.z<t.z)?-1:1,profile);terminalRoof(terminalRoot,t);
  }
  await yieldToBriefing();
  const concourseMaterials={glass:curtainGlass,cladding,concrete,metal,roof},aWing=T1_A_PASSENGER.bounds;
- box(staticGroup,aWing.width+30,.05,155,aWing.x,.15,aWing.z,concrete);
- for(const {bounds,facadeZ} of GATE_CONCOURSES)box(staticGroup,bounds.width+30,.05,155,bounds.x,.15,facadeZ,concrete);
+ const concourseAprons=[aWing,...GATE_CONCOURSES.map(({bounds,facadeZ})=>({...bounds,z:facadeZ}))];
+ for(const apron of concourseAprons)
+  for(const pad of solidSlabPanels({...apron,width:apron.width+30,depth:155},groundStairwells))
+   box(staticGroup,pad.width,.05,pad.depth,pad.x,.15,pad.z,concrete);
  buildT1APassengerArchitecture(staticGroup,concourseMaterials,gates.filter(g=>g.id.startsWith('A')));
  buildGateConcourses(staticGroup,concourseMaterials);
  terminalCore(group,staticGroup,glass,cladding);

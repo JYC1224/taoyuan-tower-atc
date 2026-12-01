@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import {canvasTexture,instances,material,seeded} from './primitives';
 import {isSea} from './coastline';
-import {REGIONAL_DATUM,addTerrain,regionalGroundMaterial,terrainSurfaceHeight} from './terrain';
+import {addTerrain,regionalDatumGeometry,regionalGroundMaterial,terrainSurfaceHeight} from './terrain';
 import {addRegionalFeatures,regionalSettlements} from './regionalScenery';
 import {createRegionalLandcover,LOCAL_LANDCOVER_EXTENT} from './regionalLandcover';
+import type {BuildingRect} from './terminalBuildingLayout';
 
 /** Approximate coastal plain beyond the surveyed airport; purely visual and not navigation data. */
-export function distantScenery(parent:THREE.Group){
+export function distantScenery(parent:THREE.Group,groundOpenings:readonly BuildingRect[]){
  const rand=seeded(68412),size=2048,extent=320000;
  const texture=canvasTexture(size,size,ctx=>{
   ctx.fillStyle='#7c8978';ctx.fillRect(0,0,size,size);
@@ -34,8 +35,8 @@ export function distantScenery(parent:THREE.Group){
  });
  texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;texture.repeat.set(1,1);texture.anisotropy=8;
  const localLandcover=createRegionalLandcover(),groundMaterial=regionalGroundMaterial(texture,localLandcover,LOCAL_LANDCOVER_EXTENT);
- const ground=new THREE.Mesh(new THREE.PlaneGeometry(extent,extent),groundMaterial);
- ground.rotation.x=-Math.PI/2;ground.position.y=REGIONAL_DATUM;ground.receiveShadow=false;parent.add(ground);
+ const ground=new THREE.Mesh(regionalDatumGeometry(extent,groundOpenings),groundMaterial);
+ ground.receiveShadow=false;parent.add(ground);
  addTerrain(parent,groundMaterial,extent);
  addRegionalFeatures(parent);
 

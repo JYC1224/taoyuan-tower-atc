@@ -16,6 +16,7 @@ import {updateTerminal2ArrivalClock} from './terminalArrivalSigns';
 import {ShadowReceivers} from './shadowReceivers';
 import {windsockAngles} from './supportLayout';
 import {exploreSpot,isIndoorExploreSpot,moveExplorerCamera,type ExploreSpotId} from './exploration';
+import type {WalkPosition} from './terminalWalk';
 
 const Y_AXIS=new THREE.Vector3(0,1,0),nodeMap=new Map(taxiNodes.map(n=>[n.id,n]));
 const deg=Math.PI/180;
@@ -92,6 +93,7 @@ export class AirportScene {
  public setGraphVisible(visible:boolean){this.environment.graph.visible=visible;}
  public setImmersive(value:boolean){this.immersive=value;this.labels.hidden=value;}
  public audioPosition(){return this.camera.position;}
+ public explorerView(){return {position:this.camera.position,yaw:this.yaw};}
  public startIntro(){this.introCurve.getLengths();this.intro=0;this.controls.enabled=false;this.camera.position.set(-2250,1100,1700);this.camera.lookAt(tower.x,20,tower.z);}
  public get introFinished(){return this.intro>=INTRO_SECONDS;}
  public skipIntro(){this.intro=-1;this.setCamera('seat');this.camera.position.copy(this.goalPosition);this.lookTarget.copy(this.goalTarget);this.camera.lookAt(this.lookTarget);this.transition=0;}
@@ -108,12 +110,12 @@ export class AirportScene {
   }
   const d=new THREE.Vector3().subVectors(this.goalTarget,this.goalPosition).normalize();this.yaw=Math.atan2(-d.x,-d.z);this.pitch=Math.asin(d.y);if(mode==='follow')this.transition=.5;
  }
- public goToExploreSpot(id:ExploreSpotId){
+ public goToExploreSpot(id:ExploreSpotId,viewpoint?:{position:WalkPosition;target:WalkPosition}){
   this.exploreSpotId=id;this.keys.clear();this.indoorWalk=isIndoorExploreSpot(exploreSpot(id));
   if(id==='tower'){
    this.setCamera('walk');this.camera.position.copy(this.goalPosition);this.lookTarget.copy(this.goalTarget);this.camera.lookAt(this.lookTarget);this.transition=0;
   }else{
-   const spot=exploreSpot(id);this.intro=-1;this.transition=0;this.cameraMode='explore';this.controls.enabled=false;this.camera.fov=70;this.camera.near=.15;this.camera.updateProjectionMatrix();
+   const spot=viewpoint??exploreSpot(id);this.intro=-1;this.transition=0;this.cameraMode='explore';this.controls.enabled=false;this.camera.fov=70;this.camera.near=.15;this.camera.updateProjectionMatrix();
    this.camera.position.set(spot.position.x,spot.position.y,spot.position.z);this.lookTarget.set(spot.target.x,spot.target.y,spot.target.z);
    const d=new THREE.Vector3().subVectors(this.lookTarget,this.camera.position).normalize();this.yaw=Math.atan2(-d.x,-d.z);this.pitch=Math.asin(d.y);this.camera.lookAt(this.lookTarget);
   }

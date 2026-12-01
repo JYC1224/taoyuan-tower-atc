@@ -4,8 +4,10 @@ import {terminals} from '../data/airport';
 import type {TerminalBounds} from './terminalArchitecture';
 import {box,canvasTexture,instances,material,seeded} from './primitives';
 import {T1_PUBLIC_HALL,t1ArrivalHallBounds,t1CheckInBanks} from './terminalPublicHallLayout';
-import {T2_PASSENGER_SECTION,T2_ROOF_GRID,placeBuildingRect,t2ArrivalHallFixtures,t2StructuralColumnCenters} from './terminalBuildingLayout';
+import {T2_PASSENGER_SECTION,T2_ROOF_GRID,placeBuildingRect,solidSlabPanels,t2EscalatorOpenings,t2ArrivalHallFixtures,t2StructuralColumnCenters} from './terminalBuildingLayout';
 import {terminalFloorMaterial} from './terminalFloorLighting';
+import {t1EscalatorOpenings} from './terminalCirculationLayout';
+import {terminal1MetroLayout} from './terminal1MetroLayout';
 
 const panelGeometry=new THREE.BoxGeometry(1,1,1);
 let graphiteStone:THREE.Material|undefined;
@@ -14,10 +16,14 @@ let graphiteStone:THREE.Material|undefined;
 export function addPublicHallFloorBands(parent:THREE.Object3D,b:TerminalBounds,floor:number,terminal:'T1'|'T2',zone:'arrivals'|'departures'){
  const hall=terminal==='T1'?t1ArrivalHallBounds(b.x,b.z,b.width,b.depth):placeBuildingRect(b,T2_PASSENGER_SECTION.publicHall);
  const y=floor+(terminal==='T2'&&zone==='arrivals'?.043:.035);
+ const openings=terminal==='T1'?[...t1EscalatorOpenings(b,1),terminal1MetroLayout(b).terminalBank.opening]:
+  zone==='arrivals'?t2EscalatorOpenings(b,2):[];
  const strip=(width:number,depth:number,x:number,z:number)=>{
   graphiteStone??=terminalFloorMaterial('inlay',{color:'#383c3a'});
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(width,depth),graphiteStone);
-  mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);mesh.receiveShadow=true;parent.add(mesh);
+  for(const panel of solidSlabPanels({x,z,width,depth},openings)){
+   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(panel.width,panel.depth),graphiteStone);
+   mesh.rotation.x=-Math.PI/2;mesh.position.set(panel.x,y,panel.z);mesh.receiveShadow=true;parent.add(mesh);
+  }
  };
  if(zone==='arrivals'){
   if(terminal==='T1')for(const side of [-1,1])strip(.21,hall.depth-1.2,hall.x+side*hall.width*.445,hall.z);

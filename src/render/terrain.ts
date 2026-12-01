@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import terrain from '../data/taoyuanTerrain.json';
 import {isSea} from './coastline';
+import {buildingRectEdges,solidSlabPanels,type BuildingRect} from './terminalBuildingLayout';
 
 const {minX,minZ,step,width,height,heights}=terrain;
 const maxX=minX+step*(width-1),maxZ=minZ+step*(height-1);
@@ -33,6 +34,25 @@ export function terrainSurfaceHeight(x:number,z:number){
  const a=vertexHeight(ix,iz),b=vertexHeight(ix+1,iz),c=vertexHeight(ix,iz+1),d=vertexHeight(ix+1,iz+1);
  const h=fx+fz<=1?a+fx*(b-a)+fz*(c-a):d+(1-fx)*(c-d)+(1-fz)*(b-d);
  return Math.max(REGIONAL_DATUM,h);
+}
+
+/** One mesh preserves the regional texture coordinates around underground access shafts. */
+export function regionalDatumGeometry(extent:number,openings:readonly BuildingRect[]){
+ const positions:number[]=[],uv:number[]=[],indices:number[]=[];
+ for(const panel of solidSlabPanels({x:0,z:0,width:extent,depth:extent},openings)){
+  const {left,right,near,far}=buildingRectEdges(panel),base=positions.length/3;
+  for(const [x,z] of [[left,near],[left,far],[right,near],[right,far]]){
+   positions.push(x,REGIONAL_DATUM,z);
+   uv.push(x/extent+.5,.5-z/extent);
+  }
+  indices.push(base,base+1,base+2,base+2,base+1,base+3);
+ }
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ geometry.setIndex(indices);
+ geometry.computeVertexNormals();
+ return geometry;
 }
 
 /** Shared regional ground material: the local land-use atlas fades into the existing wide-area map. */

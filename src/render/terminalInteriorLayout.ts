@@ -469,7 +469,6 @@ export const T2_BASEMENT_LAYOUT={
  atm:{dx:-78,dz:-104},
  aeds:[{dx:-63,dz:-68},{dx:-42,dz:-5}],
  restroom:{dx:82,dz:118,width:16,depth:11,facing:-1 as const},
- mrtLink:{zOffset:-40,width:18,length:38},
 } as const;
 
 export function t2BasementAisleX(centerX:number,terminalWidth:number){

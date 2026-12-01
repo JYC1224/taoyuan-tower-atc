@@ -1,5 +1,5 @@
 import {gates,runways,terminals} from '../data/airport';
-import {T1_PUBLIC_HALL,t1ArrivalHallBounds,t1ArrivalPartitionPanels,t1ArrivalSeats,t1CheckInBanks,t1SupportStations,t1UpperServiceSupports} from './terminalPublicHallLayout';
+import {T1_PUBLIC_HALL,t1ArrivalHallBounds,t1ArrivalPartitionPanels,t1ArrivalSeats,t1CheckInBanks,t1CheckInQueueSpans,t1SupportStations,t1UpperServiceSupports} from './terminalPublicHallLayout';
 import {T1_BASEMENT_LAYOUT,T1_DEPARTURE_LANDMARK_LAYOUT,T1_FLOOR_LEVELS,T1_FIRST_FLOOR_SERVICES,T1_SECOND_FLOOR_LAYOUT,T1_THIRD_FLOOR_STORES,T1_THIRD_FLOOR_SERVICES,T1_FOURTH_FLOOR_LAYOUT,T1_FOURTH_FLOOR_LOUNGES,T2_ARRIVAL_WELCOME_LAYOUT,T2_BASEMENT_LAYOUT,T2_FLOOR_LEVELS,T2_FORMOSAN_CODE_LAYOUT,T2_FOURTH_FLOOR_LAYOUT,T2_FOURTH_FLOOR_LOUNGES,T2_FOURTH_FLOOR_SHOPS,T2_FOURTH_FLOOR_SERVICES,T2_OBSERVATION_DECK_LAYOUT,T2_TEMPLE_AVENUE_LAYOUT,T2_THIRD_FLOOR_LAYOUT,t1BasementShopCenter,t1FirstFloorServiceCenter,t1SecondFloorShopCenter,t1SecondFloorVoids,t1FourthFloorSuiteCenterX,t1FourthFloorSuiteCenters,t2BasementAisleX,t2BasementDiningCenters,t2BasementShopCenter,t2FourthFloorLoungeCenter,t2FourthFloorLoungeSeatCenters,t2FourthFloorShopCenter,t2StructuralColumnCenters,t2ThirdFloorCheckInBanks,t2ThirdFloorRetailUnits} from './terminalInteriorLayout';
 import {t2CheckInBankFootprint,t2CheckInKiosks,t2CheckInQueueRails,t2CheckInRect} from './terminalInteriorLayout';
 import {T1_THIRD_FLOOR_CHECKIN_ZONES,T2_FOURTH_FLOOR_PUBLIC_FEATURES,t2FourthFloorDiningLayout} from './terminalInteriorLayout';
@@ -8,15 +8,19 @@ import {T2_PASSENGER_SECTION as T2_SECTION,T2_ARRIVAL_AED_Z_OFFSETS,T2_ARRIVAL_S
 import {t1EscalatorOpenings,terminalEscalators} from './terminalCirculationLayout';
 import {WALK_EYE_HEIGHT,WALK_EDGE_CLEARANCE,atWalkHeight,slopeFootprint,walkOnSlope,type WalkSlope,type WalkPosition} from './terminalWalk';
 import {T2_GATE_LINKS} from './terminalGateLinks';
-import {securityFixtures,passportFixtures,passportQueue,t2CheckpointFixtures} from './terminalCheckpointLayout';
+import {checkpointPoint,departureCheckpointLayout,securityFixtures,passportFixtures,passportQueue,t2ArrivalCheckpointFixtures} from './terminalCheckpointLayout';
+import {METRO_CONCOURSE_FLOOR,METRO_PLATFORM_FLOOR,terminal2MetroLayout} from './terminalMetroLayout';
+import {T1_METRO_CONCOURSE_FLOOR,T1_METRO_PLATFORM_FLOOR,T1_METRO_PARKING_FLOOR,terminal1MetroLayout} from './terminal1MetroLayout';
 import {CONCOURSE_AISLE_DEPTH,CONCOURSE_LEVEL,GATE_CONCOURSES,T2_D_PUBLIC_CONCOURSE,distanceInside} from './terminalConcourseLayout';
 import {SOUTH_DEPARTURE_DECKS,SOUTH_DEPARTURE_LEVEL,SOUTH_DEPARTURE_LINK,SOUTH_DEPARTURE_WALK_Z,SOUTH_STAIR_WALK_MARGIN,T1_B_COMMON_ROOM,T2_C1_WOOD_ROOM,southLowerGateFurniture,southStairMeasures,southWalkwayRails} from './terminalSouthPassageLayout';
 
 export type ExploreSpotId=
  'runway'|'apron'|'t1-b1-west-bus'|'t1-b1-east-food'|'t1-b1-7eleven-north'|'t1-b1-7eleven-south'|'t1-b1-chatime'|'t1-b1-burger-king'|'t1-b1-han-zhan-ge'|'t1-b1-restroom'|'t1-b1-nursing'|'t1-arrivals'|'t1-arrival-services'|'t1-checkin'|'t1-upper-gallery'|'t1-transfer-security'|'t1-immigration'|'t1-departures'|'t1-2f-public-services'|'t1-2f-oli'|'t1-2f-taiwan-beer'|'t1-2f-hanlin'|'t1-2f-mos'|'t1-2f-kuo-yuan-ye'|'t1-2f-bistro-d'|'t1-3f-public-services'|'t1-3f-megabank'|'t1-3f-starbucks'|'t1-3f-oli'|'t1-3f-taiwan-goods'|'t1-3f-hanlin'|'t1-3f-kuo-yuan-ye'|'t1-3f-mos'|'t1-3f-vigor'|'t1-3f-indigenous-crafts'|'t1-lounge'|'t1-lounge-other'|'t1-a-gates'|'t1-b-gates'|
  't2-forecourt'|'t2-b2-corridor'|'t2-b2-mi-alone'|'t2-b2-le-pai-dui'|'t2-b2-fuhang'|'t2-b2-royal-heritage'|'t2-b2-songhe'|'t2-b2-xiaonanmen'|'t2-b2-restroom'|'t2-arrivals'|'t2-baggage'|'t2-arrival-services'|'t2-arrival-art'|'t2-baggage-art'|'t2-formosan-code'|'t2-transfer-services'|'t2-public-amenities'|'t2-4f-amenities'|'t2-transfer'|'t2-departures'|'t2-bag-drop'|'t2-public-services'|'t2-passport'|'t2-security'|'t2-retail'|'t2-food'|'t2-shops'|'t2-shop-shishen-noodles'|'t2-shop-starbucks'|'t2-shop-baiba-fish'|'t2-shop-xiaonanmen'|'t2-shop-mos-burger'|'t2-shop-xingbo-coffee'|'t2-shop-shangshan-doujia'|typeof T2_FOURTH_FLOOR_SHOPS[number]['id']|'t2-lounge'|'t2-lounge-2'|'t2-lounge-3'|'t2-lounge-4'|'t2-lounge-5'|'t2-atrium'|'t2-north-amenities'|'t2-south-amenities'|'t2-north-deck'|'t2-south-deck'|'t2-temple-avenue'|'t2-c-gates'|'t2-d-gates'|'t2-d6-gallery'|'t2-d10'|
- 't1-a-link'|'t1-a-stairs'|'t1-b-link'|'t1-a-shared'|'t1-a-mountains'|'t1-a-mountains-window'|'t1-3f-checkin-15'|'t1-3f-checkin-21'|'t2-arrival-gallery'|'t2-arrival-stairs'|'t2-arrival-immigration'|'t2-arrival-customs'|'t2-arrival-curb'|'t2-c-link'|'t2-d-link'|
- 't1-b-passage'|'t1-b-common'|'t2-c-passage'|'t2-c1'|'t3-gates'|'tower';
+ 't1-a-link'|'t1-a-stairs'|'t1-b-link'|'t1-a-shared'|'t1-a-mountains'|'t1-a-mountains-window'|'t1-3f-checkin-15'|'t1-3f-checkin-21'|'t1-departure-security'|'t1-departure-passport'|'t2-arrival-gallery'|'t2-arrival-stairs'|'t2-arrival-immigration'|'t2-arrival-customs'|'t2-arrival-curb'|'t2-c-link'|'t2-d-link'|
+ 't1-b-passage'|'t1-b-common'|'t2-c-passage'|'t2-c1'|'t3-gates'|'tower'|
+ 't2-mrt-stairs'|'t2-mrt-transfer'|'t2-mrt-hall'|'t2-mrt-platform-1'|'t2-mrt-platform-2'|
+ 't1-mrt-stairs'|'t1-mrt-transfer'|'t1-mrt-hall'|'t1-mrt-platform'|'t1-mrt-parking';
 type Rect={left:number;right:number;near:number;far:number};
 type Position=WalkPosition;
 export interface ExploreSpot {
@@ -24,6 +28,13 @@ export interface ExploreSpot {
 }
 
 const t1=terminals.find(t=>t.id==='T1')!,t2=terminalBuildingBounds(terminals.find(t=>t.id==='T2')!,'T2'),t3n=terminals.find(t=>t.id==='T3-N')!;
+const a12=terminal1MetroLayout(t1),a12TerminalStair=a12.terminalBank.escalators[0],a12ParkingStair=a12.parkingBank.escalators[0];
+const a12PlatformBounds=buildingRectEdges(a12.platform,-.37);
+const a12ParkingBounds={...buildingRectEdges(a12.parkingDeck,-.48),far:buildingRectEdges(a12.pavilion,-.28).far};
+const a12WalkRooms=[a12.elbow,a12.connector,a12.junction,a12.concourse,a12.parkingPassage].map(r=>buildingRectEdges(r,-.29));
+const a12WalkDoors=a12.doors.map(({axis,at,start,end})=>axis==='x'
+ ?{left:at-.64,right:at+.64,near:start+.28,far:end-.28}
+ :{left:start+.28,right:end-.28,near:at-.64,far:at+.64});
 const t2ForecourtCenterX=t2.x-t2.width/2-16,t2ForecourtWalkX=t2.x-t2.width/2-4,t2ForecourtCenterZ=t2.z-70,t2ForecourtLength=t2.width*.58;
 const north=runways.find(r=>r.id==='north')!,b5=gates.find(g=>g.id==='B5')!;
 const inset=(x:number,z:number,width:number,depth:number,margin=1):Rect=>({left:x-width/2+margin,right:x+width/2-margin,near:z-depth/2+margin,far:z+depth/2-margin});
@@ -82,7 +93,8 @@ function columnsFor(t:{x:number;z:number;width:number;depth:number},profile?:'T1
 }
 const t1Columns=columnsFor(t1,'T1'),t2Columns=columnsFor(t2,'T2'),t1Checkin:Rect[]=[];
 // The first-floor plan separates departures (+X) from arrivals (-X).
-for(const bank of t1Banks)t1Checkin.push(expanded(bank.x,bank.z,T1_PUBLIC_HALL.checkInLength,6.7));
+for(const bank of t1Banks)t1Checkin.push(expanded(bank.x,bank.z,T1_PUBLIC_HALL.checkInLength,6.7),
+ ...t1CheckInQueueSpans(bank).map(r=>buildingRectEdges(r,.27)));
 const t1ArrivalPartitions=t1ArrivalPartitionPanels(t1.x,t1.z,t1.width,t1.depth).map(p=>expanded(p.x,p.z,p.width,p.depth,.3));
 const t1Baggage:Rect[]=[];for(let i=0;i<6;i++){const spacing=Math.min(32.5,t1.depth/(6+2.8)),zOffset=[-1.1,.65,-.25,.3,-.65,.8][i];t1Baggage.push(expanded(t1.x+t1.width*T1_PUBLIC_HALL.baggageXRatio,t1.z+(i-2.5)*spacing+zOffset,18.5,9.5));}
 const t1FirstFloorServiceDesks=T1_FIRST_FLOOR_SERVICES.desks.map(service=>{const center=t1FirstFloorServiceCenter(t1ArrivalBounds.x,t1ArrivalBounds.z,t1ArrivalBounds.width,t1ArrivalBounds.depth,service.side,service.zRatio);return expanded(center.x,center.z,4.4,service.length,.65);}),
@@ -104,7 +116,10 @@ const t1B1ShopFeatures=T1_BASEMENT_LAYOUT.shops.map(shop=>{const center=t1Baseme
  t1B1NursingCenter={x:t1.x+T1_BASEMENT_LAYOUT.nursing.dx,z:t1.z+T1_BASEMENT_LAYOUT.nursing.dz},
  t1B1RestroomFeature=expanded(t1B1RestroomCenter.x,t1B1RestroomCenter.z,T1_BASEMENT_LAYOUT.restroom.depth,T1_BASEMENT_LAYOUT.restroom.width,.5),
  t1B1NursingFeature=expanded(t1B1NursingCenter.x,t1B1NursingCenter.z,T1_BASEMENT_LAYOUT.nursing.depth,T1_BASEMENT_LAYOUT.nursing.width,.5),
- t1B1Obstacles=[...t1Columns,...t1B1ShopFeatures,t1B1Bus,...t1B1Atms,...t1B1Aeds,...t1B1Lifts,t1B1RestroomFeature,t1B1NursingFeature];
+ t1B1Obstacles=[...t1Columns,...t1B1ShopFeatures,t1B1Bus,...t1B1Atms,...t1B1Aeds,...t1B1Lifts,t1B1RestroomFeature,t1B1NursingFeature,
+  ...[...a12.dining,...a12.planters].map(r=>buildingRectEdges(r,.3))];
+const a12HallObstacles=[...a12.gates,...a12.dividers,...a12.vending,...a12.hallColumns,a12.service,a12.lift].map(r=>buildingRectEdges(r,.27));
+const a12HallOpenings=a12.banks.map(bank=>buildingRectEdges(bank.opening,.23));
 const t1Planters:Rect[]=[];for(const side of [-1,1])for(const offset of [-100,-16,44,100])t1Planters.push(expanded(t1.x+side*t1.width*.36,t1.z+offset,2.8,1.7));
 const t1ImmigrationCenter=t1.x-38,t1Immigration=[...Object.values(passportFixtures(t1.width,10,t1ImmigrationCenter,t1.z-84)).flat(),
  ...Object.values(passportQueue(t1.width,t1ImmigrationCenter,t1.z-84)).flat()].map(r=>buildingRectEdges(r,.28));
@@ -164,7 +179,13 @@ const t2Checkin:Rect[]=[
  ]),
  ...t2CheckInKiosks(t2.x,t2.z,t2.depth).map(kiosk=>buildingRectEdges(t2CheckInRect(kiosk,0,0,.88,.77),.28)),
 ];
-const t2Checkpoints=t2CheckpointFixtures(t2),t2ArrivalImmigration=t2Checkpoints.arrival.map(r=>buildingRectEdges(r,.28));
+const t1DepartureCheckpoints=departureCheckpointLayout(t1,'T1'),t2DepartureCheckpoints=departureCheckpointLayout(t2,'T2');
+const t1DepartureProcessing=t1DepartureCheckpoints.obstacles.map(r=>buildingRectEdges(r,.28));
+function checkpointView(zone:typeof t1DepartureCheckpoints.security|typeof t1DepartureCheckpoints.passport,floor:number,before:number){
+ const lane=zone.lanes[zone.passengerLane].x;
+ return [{...checkpointPoint(zone,lane,before),y:floor+WALK_EYE_HEIGHT},{...checkpointPoint(zone,lane,0),y:floor+1.93}] as const;
+}
+const t2ArrivalImmigration=t2ArrivalCheckpointFixtures(t2).map(r=>buildingRectEdges(r,.28));
 const t2DepartureRetail=t2ThirdFloorRetailUnits(t2.x,t2.z,t2.width).map(unit=>expanded(unit.x,unit.z,unit.depth,unit.length));
 const t2DepartureServices=T2_THIRD_FLOOR_LAYOUT.services.map(service=>expanded(t2.x+service.dx,t2.z+service.dz,service.depth,service.width));
 const t2DepartureAeds=T2_THIRD_FLOOR_LAYOUT.aeds.map(point=>expanded(t2.x+point.dx,t2.z+point.dz,1.4,1.1));
@@ -172,7 +193,7 @@ const t2DepartureAtm=expanded(t2.x+T2_THIRD_FLOOR_LAYOUT.atm.wallDx+1.2,t2.z+T2_
  t2DepartureBanks=T2_THIRD_FLOOR_LAYOUT.bankServices.map(bank=>expanded(t2.x+bank.wallDx+2.8,t2.z+bank.dz,6,bank.length)),
  t2DepartureExchange=expanded(t2.x+T2_THIRD_FLOOR_LAYOUT.exchange.dx,t2.z+T2_THIRD_FLOOR_LAYOUT.exchange.dz,4.8,3.5),
  t2DepartureFeatures=[...t2DepartureRetail,...t2DepartureServices,...t2DepartureAeds,t2DepartureAtm,...t2DepartureBanks,t2DepartureExchange];
-const t2DepartureObstacles=[...t2Columns,...t2Checkin,...t2Checkpoints.departure.map(r=>buildingRectEdges(r,.28)),...t2DepartureFeatures];
+const t2DepartureObstacles=[...t2Columns,...t2Checkin,...t2DepartureCheckpoints.obstacles.map(r=>buildingRectEdges(r,.28)),...t2DepartureFeatures];
 const t2Baggage=t2BaggageBelts(t2).map(b=>buildingRectEdges(b,.65));
 const t2BaggageArtWallX=t2.x+t2.width/2-3.2,t2BaggageArtZ=t2.z-55,t2BaggageArtObstacle=expanded(t2BaggageArtWallX-.18,t2BaggageArtZ,1.5,13.8,1),
  t2FormosanArtZ=t2.z-T2_FORMOSAN_CODE_LAYOUT.centerZOffset,t2FormosanArtObstacle=expanded(t2BaggageArtWallX-.18,t2FormosanArtZ,T2_FORMOSAN_CODE_LAYOUT.depth+1,T2_FORMOSAN_CODE_LAYOUT.width+1,1);
@@ -230,8 +251,12 @@ const t2DeckSpan=t2.width*T2_OBSERVATION_DECK_LAYOUT.spanRatio,
  t2TempleRowOffset=t2TempleDepth*T2_TEMPLE_AVENUE_LAYOUT.facadeOffsetRatio,
  t2TempleBounds:Rect={left:t2.x-t2.width*T2_TEMPLE_AVENUE_LAYOUT.widthRatio/2+2,right:t2.x+t2.width*T2_TEMPLE_AVENUE_LAYOUT.widthRatio/2-2,near:t2TempleCenterZ-t2TempleDepth/2+2,far:t2TempleCenterZ+t2TempleDepth/2-2},
  t2TempleFeatures=[-1,1].map(side=>expanded(t2.x,t2TempleCenterZ+side*t2TempleRowOffset,t2TempleSpan,1.4));
-const t2B2AisleX=t2BasementAisleX(t2.x,t2.width),t2B2WestEdge=t2.x-(t2.width-3)/2,t2B2MrtLink=T2_BASEMENT_LAYOUT.mrtLink,
- t2B2WalkBounds:Rect={left:t2B2WestEdge-t2B2MrtLink.length-2,right:t2B2AisleX+44,near:t2.z-t2.depth/2+2,far:t2.z+t2.depth/2-2},
+const metro=terminal2MetroLayout(t2),metroHallBounds=buildingRectEdges(metro.concourse,-.37),
+ metroGalleryBounds={...buildingRectEdges(metro.gallery,-.35),left:metro.concourse.x+metro.concourse.width/2-.65,right:metro.terminalWest+.82},
+ metroHallObstacles=[...metro.gates,...metro.dividers,...metro.hallColumns,metro.service,...metro.vending,
+  ...metro.platforms.flatMap(p=>[p.opening,p.lift])].map(r=>buildingRectEdges(r,WALK_EDGE_CLEARANCE));
+const t2B2AisleX=t2BasementAisleX(t2.x,t2.width),
+ t2B2WalkBounds:Rect={...inside(t2),left:metroHallBounds.left},
  t2B2ShopFeatures=T2_BASEMENT_LAYOUT.shops.map(shop=>{const center=t2BasementShopCenter(t2.x,t2.z,t2.width,shop);return expanded(center.x,center.z,shop.depth,shop.length,.45);}),
  t2B2Columns=t2StructuralColumnCenters(t2.x,t2.z,t2.width,t2.depth).map(point=>expanded(point.x,point.z,2.1,2.1)),
  t2B2Lifts=t2LiftCores(t2).map(p=>expanded(p.x,p.z,5.4,5.2)),
@@ -241,7 +266,7 @@ const t2B2AisleX=t2BasementAisleX(t2.x,t2.width),t2B2WestEdge=t2.x-(t2.width-3)/
  t2B2RestroomFeature=expanded(t2B2RestroomCenter.x,t2B2RestroomCenter.z,T2_BASEMENT_LAYOUT.restroom.depth,T2_BASEMENT_LAYOUT.restroom.width,.5),
  t2B2RestroomBounds=inset(t2B2RestroomCenter.x-13,t2B2RestroomCenter.z,42,34,1),
  t2B2DiningFeatures=t2BasementDiningCenters(t2.x,t2.z,t2.width).map(center=>expanded(center.x,center.z,T2_BASEMENT_LAYOUT.dining.footprint.width,T2_BASEMENT_LAYOUT.dining.footprint.depth,.45)),
- t2B2Obstacles=[...t2B2Columns,...t2B2ShopFeatures,...t2B2DiningFeatures,...t2B2Lifts,t2B2Atm,...t2B2Aeds];
+ t2B2Obstacles=[...t2B2Columns,...t2B2ShopFeatures,...t2B2DiningFeatures,...t2B2Lifts,t2B2Atm,...t2B2Aeds,buildingRectEdges(metro.mural,WALK_EDGE_CLEARANCE)];
 const t2Shop=T2_FOURTH_FLOOR_SHOPS.find(shop=>shop.id==='t2-shop-starbucks')!,t2ShopCenter=t2FourthFloorShopCenter(t2.x,t2.z,t2.width,t2.depth,t2Shop.side,t2Shop.zRatio,t2Shop.depth),t2ShopFrontAisleOffset=2.65;
 const t2FourthFloorShopViewSpots=T2_FOURTH_FLOOR_SHOPS.map(shop=>{
  const center=t2FourthFloorShopCenter(t2.x,t2.z,t2.width,t2.depth,shop.side,shop.zRatio,shop.depth);
@@ -385,7 +410,8 @@ const aPassage=T1_A_PASSENGER.passage,aLink=T1_A_PASSENGER.link,
  aPassageBounds={left:aPassage.left,right:aPassage.right,near:Math.min(...aStairs.map(s=>t1StairLanding(s).near)),far:aLink.far},
  aPassageWalkAreas=[aPassage,{...aLink,left:aLink.left+.32,right:aLink.right-.32},...aStairs.map(t1StairLanding)],aPassageFeatures=t1PassageObstacles(),
  a7=waitingRoom('A7'),a123=waitingRoom('A123'),a7Stair=t1LoungeStairs(a7)[1],
- t2ArrivalStair=terminalEscalators(t2,'T2').find(r=>r.lowerFloor===T2_FLOOR_LEVELS[2]&&r.center<t2.x-65&&r.upperEnd>t2.z)!;
+ t2ArrivalStair=terminalEscalators(t2,'T2').find(r=>r.lowerFloor===T2_FLOOR_LEVELS[2]&&r.center<t2.x-65&&r.upperEnd>t2.z)!,
+ t2MetroStair=terminalEscalators(t2,'T2').find(r=>r.lowerFloor===METRO_CONCOURSE_FLOOR&&r.upperEnd<t2.z)!;
 function aPassageSpot(id:ExploreSpotId,en:string,zh:string,position:Position,target:Position):ExploreSpot{
  return {...spot(id,en,zh,T1_A_PASSENGER.passageFloor,position,target,aPassageBounds,aPassageFeatures),walkAreas:aPassageWalkAreas};
 }
@@ -394,12 +420,27 @@ export const exploreSpots:ExploreSpot[]=[
  {id:'runway',en:'05L runway viewpoint',zh:'05L 跑道觀景點',floor:.2,position:{x:north.x-north.length/2+410,y:1.9,z:north.z+60},target:{x:north.x-north.length/2+50,y:8,z:north.z}},
  {id:'apron',en:'Terminal 1 apron',zh:'第一航廈機坪',floor:.2,position:{x:b5.x-60,y:1.9,z:b5.z+95},target:{x:b5.x,y:7,z:b5.z}},
  spot('t1-b1-west-bus','Terminal 1 B1 Da-You bus service','第一航廈 B1 大有巴士服務',T1_FLOOR_LEVELS[0],{x:t1.x-40,y:T1_FLOOR_LEVELS[0]+1.62,z:t1.z+15},{x:t1.x-65,y:T1_FLOOR_LEVELS[0]+1.76,z:t1.z+8},inside(t1),t1B1Obstacles),
- spot('t1-b1-east-food','Terminal 1 B1 dining passage','第一航廈 B1 餐飲服務通道',T1_FLOOR_LEVELS[0],{x:t1.x+42,y:T1_FLOOR_LEVELS[0]+1.62,z:t1.z-72},{x:t1.x+42,y:T1_FLOOR_LEVELS[0]+1.68,z:t1.z+52},inside(t1),t1B1Obstacles),
+ spot('t1-b1-east-food','Terminal 1 B1 food court','第一航廈 B1・美食廣場',T1_FLOOR_LEVELS[0],{x:a12.foodCourt.x+10.5,y:T1_FLOOR_LEVELS[0]+WALK_EYE_HEIGHT,z:t1.z-54},{x:a12.foodCourt.x+6.8,y:T1_FLOOR_LEVELS[0]+1.77,z:t1.z+37},inside(t1),t1B1Obstacles),
  ...t1B1ShopViewSpots,
  spot('t1-b1-restroom','Terminal 1 B1 public restroom','第一航廈 B1 公共廁所',T1_FLOOR_LEVELS[0],{x:t1B1RestroomCenter.x+T1_BASEMENT_LAYOUT.restroom.depth/2+6,y:T1_FLOOR_LEVELS[0]+1.7,z:t1B1RestroomCenter.z},{x:t1B1RestroomCenter.x+T1_BASEMENT_LAYOUT.restroom.depth/2-.4,y:T1_FLOOR_LEVELS[0]+1.88,z:t1B1RestroomCenter.z},inside(t1),[...t1Columns,t1B1RestroomFeature]),
  spot('t1-b1-nursing','Terminal 1 B1 nursing room','第一航廈 B1 哺乳室',T1_FLOOR_LEVELS[0],{x:t1B1NursingCenter.x-T1_BASEMENT_LAYOUT.nursing.depth/2-6,y:T1_FLOOR_LEVELS[0]+1.7,z:t1B1NursingCenter.z},{x:t1B1NursingCenter.x-T1_BASEMENT_LAYOUT.nursing.depth/2+.4,y:T1_FLOOR_LEVELS[0]+1.88,z:t1B1NursingCenter.z},inside(t1),[...t1Columns,t1B1NursingFeature]),
  spot('t1-arrivals','Terminal 1 arrivals · 1F','第一航廈入境大廳 · 1F',T1_FLOOR_LEVELS[1],{x:t1ArrivalBounds.x-6.8,y:1.7,z:t1.z+17},{x:t1ArrivalBounds.x+9.4,y:3.4,z:t1.z-1.6},inside(t1),t1PublicFirstFloorObstacles),
  spot('t1-arrival-services','Terminal 1 arrival services · 1F','第一航廈旅客服務、銀行與 ATM · 1F',T1_FLOOR_LEVELS[1],{x:t1ArrivalBounds.x,y:T1_FLOOR_LEVELS[1]+1.7,z:t1.z+46},{x:t1ArrivalBounds.x-12,y:T1_FLOOR_LEVELS[1]+2.19,z:t1.z+46},inside(t1),t1PublicFirstFloorObstacles),
+ spot('t1-mrt-stairs','Terminal 1 · escalators to the Airport MRT','第一航廈 1F・往機捷扶梯',a12TerminalStair.upperFloor,
+  {x:a12TerminalStair.upperEnd+5.45,y:a12TerminalStair.upperFloor+WALK_EYE_HEIGHT,z:a12TerminalStair.center},
+  {x:a12TerminalStair.lowerEnd-2,y:a12TerminalStair.upperFloor+.85,z:a12TerminalStair.center},inside(t1),t1PublicFirstFloorObstacles),
+ spot('t1-mrt-transfer','Terminal 1 B2 · Airport MRT connection','第一航廈 B2・機捷連通道',T1_METRO_CONCOURSE_FLOOR,
+  {x:a12.connector.x-a12.connector.width*.37,y:T1_METRO_CONCOURSE_FLOOR+WALK_EYE_HEIGHT,z:a12.connector.z},
+  {x:a12.junction.x,y:T1_METRO_CONCOURSE_FLOOR+1.95,z:a12.connector.z},buildingRectEdges(a12.connector,-.31)),
+ spot('t1-mrt-hall','A12 Airport Terminal 1 · ticket concourse','A12 機場第一航廈站・驗票大廳',T1_METRO_CONCOURSE_FLOOR,
+  {x:a12.concourse.x-a12.concourse.width/2+12.4,y:T1_METRO_CONCOURSE_FLOOR+WALK_EYE_HEIGHT,z:a12.concourse.z+3.35},
+  {x:a12.gates[0].x+1.5,y:T1_METRO_CONCOURSE_FLOOR+2.10,z:a12.concourse.z+3.35},buildingRectEdges(a12.concourse,-.31),a12HallObstacles),
+ spot('t1-mrt-platform','A12 · island platform','A12・島式月台',T1_METRO_PLATFORM_FLOOR,
+  {x:a12.banks[0].stairs.lowerEnd-10.8,y:T1_METRO_PLATFORM_FLOOR+WALK_EYE_HEIGHT,z:a12.banks[0].escalators[1].center},
+  {x:a12.banks[0].stairs.upperEnd+6.5,y:T1_METRO_PLATFORM_FLOOR+2.08,z:a12.banks[0].escalators[1].center},a12PlatformBounds),
+ spot('t1-mrt-parking','A12 Exit 1 · Parking Lot 1','A12 1 號出口・第一停車場',a12ParkingStair.upperFloor,
+  {x:a12ParkingStair.center,y:a12ParkingStair.upperFloor+WALK_EYE_HEIGHT,z:a12ParkingStair.upperEnd-9.2},
+  {x:a12ParkingStair.center,y:a12ParkingStair.upperFloor+1.52,z:a12ParkingStair.lowerEnd+2},a12ParkingBounds),
  spot('t1-checkin','Terminal 1 check-in · 1F','第一航廈報到大廳 · 1F',T1_FLOOR_LEVELS[1],{x:t1.x+54,y:T1_FLOOR_LEVELS[1]+1.7,z:t1.z+76},{x:t1.x+29,y:T1_FLOOR_LEVELS[1]+3.1,z:t1.z+56},inside(t1),t1PublicFirstFloorObstacles),
  spot('t1-upper-gallery','Terminal 1 public retail gallery · 2F','第一航廈二樓中庭與商店通行廊 · 2F',T1_FLOOR_LEVELS[2],{x:t1.x+t1.width*T1_SECOND_FLOOR_LAYOUT.atrium.spineCenterXOffsetRatio,y:T1_FLOOR_LEVELS[2]+2.05,z:t1.z-42},{x:t1.x+t1.width*T1_SECOND_FLOOR_LAYOUT.atrium.spineCenterXOffsetRatio,y:T1_FLOOR_LEVELS[2]+2.3,z:t1.z+35},inside(t1),[...t1Columns,...t1UpperAtrium,...t1SecondFloorFeatures]),
  ...t1SecondFloorShopSpots,
@@ -410,6 +451,10 @@ export const exploreSpots:ExploreSpot[]=[
  spot('t1-transfer-security','Terminal 1 transfer-screening route concept · departure level','第一航廈轉機安檢路徑示意 · 出境層',T1_FLOOR_LEVELS[3],{x:t1.x-32,y:T1_FLOOR_LEVELS[3]+2.05,z:t1.z+25},{x:t1.x-3,y:T1_FLOOR_LEVELS[3]+2.25,z:t1.z+43},inside(t1),[...t1Columns,...t1Planters,...t1ThirdFloorFeatures,...t1TransferSecurity]),
  spot('t1-immigration','Terminal 1 arrival passport control · 3F','第一航廈入境證照查驗 · 3F',T1_FLOOR_LEVELS[3],{x:t1.x-24,y:T1_FLOOR_LEVELS[3]+2.05,z:t1.z-68},{x:t1.x-5,y:T1_FLOOR_LEVELS[3]+2.55,z:t1.z-84},inside(t1),[...t1Columns,...t1Immigration,...t1ArrivalArt,...t1ThirdFloorFeatures]),
  spot('t1-departures','Terminal 1 departures & retail hall · 3F','第一航廈出境與商業大廳 · 3F',T1_FLOOR_LEVELS[3],{x:t1.x+38,y:T1_FLOOR_LEVELS[3]+2.05,z:t1.z+29},{x:t1.x+7,y:T1_FLOOR_LEVELS[3]+2.45,z:t1.z+43},inside(t1),[...t1Columns,...t1Planters,...t1ThirdFloorFeatures,...t1TransferSecurity]),
+ spot('t1-departure-security','Terminal 1 departure security · 3F','第一航廈出境安檢 · 3F',T1_FLOOR_LEVELS[3],
+  ...checkpointView(t1DepartureCheckpoints.security,T1_FLOOR_LEVELS[3],-12.6),inside(t1),[...t1Columns,...t1Planters,...t1DepartureProcessing]),
+ spot('t1-departure-passport','Terminal 1 departure passport control · 3F','第一航廈出境證照查驗 · 3F',T1_FLOOR_LEVELS[3],
+  ...checkpointView(t1DepartureCheckpoints.passport,T1_FLOOR_LEVELS[3],-8.15),inside(t1),[...t1Columns,...t1Planters,...t1DepartureProcessing]),
  // Look across the Zone C dining bay so the long banquette, timber fins and
  // independent quiet-seat nook can be read together from a clear aisle.
  spot('t1-lounge',`Terminal 1 Plaza Premium Lounge ${T1_FOURTH_FLOOR_LOUNGES[1].nameEn} · Zone ${T1_FOURTH_FLOOR_LOUNGES[1].zone}`,`第一航廈${T1_FOURTH_FLOOR_LOUNGES[1].nameZh}・4F`,T1_FLOOR_LEVELS[4],{x:t1LoungeSuiteX-t1LoungeWidth*.17,y:T1_FLOOR_LEVELS[4]+1.65,z:t1LoungeCenters[1]-1.8},{x:t1LoungeSuiteX+t1LoungeWidth*.34,y:T1_FLOOR_LEVELS[4]+1.45,z:t1LoungeCenters[1]+.4},t1LoungeBounds,[...t1LoungeFurniture,...t1LoungeReception,...t1LoungeBuffets,...t1LoungePartitions]),
@@ -444,6 +489,21 @@ export const exploreSpots:ExploreSpot[]=[
  spot('t2-b2-corridor','Terminal 2 B2 MRT and dining passage','第二航廈 B2 機場捷運連通與餐飲走廊',T2_FLOOR_LEVELS[0],
   {x:t2B2AisleX,y:T2_FLOOR_LEVELS[0]+1.7,z:t2.z+31},
   {x:t2B2AisleX+1.5,y:T2_FLOOR_LEVELS[0]+2.35,z:t2.z+101},t2B2WalkBounds,t2B2Obstacles),
+ spot('t2-mrt-stairs','Terminal 2 arrivals · escalators to Airport MRT','第二航廈入境大廳・往機捷扶梯',t2MetroStair.upperFloor,
+  {x:t2MetroStair.center,y:t2MetroStair.upperFloor+WALK_EYE_HEIGHT,z:t2MetroStair.upperEnd+3.6},
+  {x:t2MetroStair.center,y:t2MetroStair.upperFloor+.05,z:t2MetroStair.lowerEnd},inside(t2),t2ArrivalFloorObstacles),
+ spot('t2-mrt-transfer','Terminal 2 B2 · Airport MRT connection','第二航廈 B2 機捷轉乘廳',METRO_CONCOURSE_FLOOR,
+  {x:metro.terminalWest+1.3,y:METRO_CONCOURSE_FLOOR+WALK_EYE_HEIGHT,z:metro.gallery.z+8.6},
+  {x:metro.concourse.x,y:METRO_CONCOURSE_FLOOR+2.4,z:metro.gallery.z+8.6},t2B2WalkBounds,t2B2Obstacles),
+ spot('t2-mrt-hall','A13 Airport Terminal 2 · station concourse','A13 機場第二航廈站・驗票大廳',METRO_CONCOURSE_FLOOR,
+  {x:metroHallBounds.right-4.6,y:METRO_CONCOURSE_FLOOR+WALK_EYE_HEIGHT,z:metro.concourse.z},
+  {x:metro.gates[0].x-3,y:METRO_CONCOURSE_FLOOR+2.2,z:metro.concourse.z},metroHallBounds,metroHallObstacles),
+ ...metro.platforms.map(p=>spot(p.number===1?'t2-mrt-platform-1':'t2-mrt-platform-2',
+  p.number===1?'A13 Platform 1 · toward Taoyuan HSR':'A13 Platform 2 · toward Taipei',
+  p.number===1?'A13 一月台・往高鐵桃園站':'A13 二月台・往第一航廈、台北',METRO_PLATFORM_FLOOR,
+  {x:p.trackEdgeX+p.side*2.3,y:METRO_PLATFORM_FLOOR+WALK_EYE_HEIGHT,z:p.stairs.lowerEnd+p.side*6.1},
+  {x:p.trackEdgeX+p.side*.6,y:METRO_PLATFORM_FLOOR+1.95,z:p.stairs.upperEnd-p.side*22},
+  buildingRectEdges(p.bounds,-.37),[buildingRectEdges(p.lift,.28)])),
  ...t2B2ShopViewSpots,
  spot('t2-b2-restroom','Terminal 2 B2 public restroom','第二航廈 B2 公共廁所',T2_FLOOR_LEVELS[0],
   {x:t2B2RestroomCenter.x-T2_BASEMENT_LAYOUT.restroom.depth/2-4.5,y:T2_FLOOR_LEVELS[0]+1.7,z:t2B2RestroomCenter.z},
@@ -454,8 +514,10 @@ export const exploreSpots:ExploreSpot[]=[
  spot('t2-departures','Terminal 2 check-in & departures · 3F','第二航廈報到與出境大廳 · 3F',12.35,{x:t2.x-49,y:14.05,z:t2.z-24},{x:t2.x-33,y:14.17,z:t2.z-12},inside(t2),t2DepartureObstacles),
  spot('t2-bag-drop','Terminal 2 self bag drop · row 17 · 3F','第二航廈 17 號自助行李託運 · 3F',12.35,{x:t2.x-14,y:14.05,z:t2.z+50},{x:t2.x-34.5,y:13.93,z:t2.z+43},inside(t2),t2DepartureObstacles),
  spot('t2-public-services','Terminal 2 departure public services · 3F','第二航廈出境公共服務 · 3F',12.35,{x:t2.x-58,y:14.05,z:t2.z-50},{x:t2.x-67,y:13.55,z:t2.z-66},inside(t2),t2DepartureObstacles),
- spot('t2-passport','Terminal 2 departure immigration · 3F','第二航廈出境證照查驗 · 3F',12.35,{x:t2.x+45,y:14.05,z:t2.z-46},{x:t2.x+30,y:14.3,z:t2.z-20},inside(t2),t2DepartureObstacles),
- spot('t2-security','Terminal 2 departure security · 3F','第二航廈出境安檢 · 3F',12.35,{x:t2.x-13,y:14.05,z:t2.z-43},{x:t2.x+3,y:14.3,z:t2.z-15},inside(t2),t2DepartureObstacles),
+ spot('t2-passport','Terminal 2 departure immigration · 3F','第二航廈出境證照查驗 · 3F',T2_FLOOR_LEVELS[4],
+  ...checkpointView(t2DepartureCheckpoints.passport,T2_FLOOR_LEVELS[4],-8.15),inside(t2),t2DepartureObstacles),
+ spot('t2-security','Terminal 2 departure security · 3F','第二航廈出境安檢 · 3F',T2_FLOOR_LEVELS[4],
+  ...checkpointView(t2DepartureCheckpoints.security,T2_FLOOR_LEVELS[4],-12.6),inside(t2),t2DepartureObstacles),
  spot('t2-retail','Terminal 2 airside retail · 3F','第二航廈免稅商店與候機服務 · 3F',12.35,
   {x:t2.x+t2.width*T2_THIRD_FLOOR_LAYOUT.retail.frontOffsetRatio-6,y:14.05,z:t2.z+T2_THIRD_FLOOR_LAYOUT.retail.centerZOffset},
   {x:t2.x+t2.width*T2_THIRD_FLOOR_LAYOUT.retail.frontOffsetRatio,y:13.75,z:t2.z+T2_THIRD_FLOOR_LAYOUT.retail.centerZOffset},inside(t2),t2DepartureObstacles),
@@ -482,18 +544,21 @@ export const exploreSpots:ExploreSpot[]=[
 
 /** Put passenger spaces ahead of the optional individual shop inspection views. */
 export const primaryExploreSpotIds:readonly ExploreSpotId[]=[
- 't1-checkin','t1-arrivals','t1-upper-gallery','t1-departures','t1-immigration','t1-transfer-security','t1-a-link','t1-a-gates','t1-a-stairs','t1-a-shared','t1-a-mountains','t1-a-mountains-window','t1-b-link','t1-b-gates','t1-b-common','t1-b-passage',
+ 't1-checkin','t1-arrivals','t1-upper-gallery','t1-departures','t1-departure-security','t1-departure-passport','t1-immigration','t1-transfer-security','t1-a-link','t1-a-gates','t1-a-stairs','t1-a-shared','t1-a-mountains','t1-a-mountains-window','t1-b-link','t1-b-gates','t1-b-common','t1-b-passage',
+ 't1-mrt-stairs','t1-b1-east-food','t1-mrt-transfer','t1-mrt-hall','t1-mrt-platform','t1-mrt-parking',
  't2-arrivals','t2-arrival-curb','t2-arrival-gallery','t2-arrival-stairs','t2-arrival-art','t2-arrival-immigration','t2-baggage','t2-arrival-customs','t2-departures','t2-bag-drop','t2-atrium','t2-passport','t2-security','t2-transfer','t2-c-link','t2-c-passage','t2-c1','t2-c-gates','t2-d-link','t2-d-gates','t2-d6-gallery','t2-d10',
- 't2-b2-corridor','t1-b1-west-bus','t2-forecourt','t2-north-deck','t2-south-deck','t3-gates','tower','runway','apron'
+ 't2-mrt-stairs','t2-b2-corridor','t2-mrt-transfer','t2-mrt-hall','t2-mrt-platform-1','t2-mrt-platform-2','t1-b1-west-bus','t2-forecourt','t2-north-deck','t2-south-deck','t3-gates','tower','runway','apron'
 ];
 export const primaryExploreSpots=primaryExploreSpotIds.map(id=>exploreSpots.find(s=>s.id===id)!);
 export const detailExploreSpots=exploreSpots.filter(s=>!primaryExploreSpotIds.includes(s.id));
 
 export function exploreSpot(id:ExploreSpotId):ExploreSpot{return exploreSpots.find(spot=>spot.id===id)??exploreSpots[0];}
 
-const outdoorExploreViews=new Set<ExploreSpotId>(['t2-forecourt','t2-arrival-curb','t2-north-deck','t2-south-deck']);
+const outdoorExploreViews=new Set<ExploreSpotId>(['t1-mrt-parking','t2-forecourt','t2-arrival-curb','t2-north-deck','t2-south-deck']);
 export function isIndoorExploreSpot(spot:ExploreSpot,position?:Position){
  if(position&&networkSpots.has(spot.id)){
+  if(atWalkHeight(position,T1_METRO_PARKING_FLOOR)&&containsPassengerPoint(a12ParkingBounds,position.x,position.z))
+   return position.z>a12.pavilion.z-a12.pavilion.depth/2;
   if(atWalkHeight(position,T2_FLOOR_LEVELS[2])&&containsPassengerPoint(t2CurbWalk,position.x,position.z))return position.x>=t2FacadeX;
   if(atWalkHeight(position,T2_FLOOR_LEVELS[6])&&Math.abs(position.z-t2.z)>t2.depth/2)return false;
   if(outdoorExploreViews.has(spot.id)&&networkSpots.has(spot.id))return true;
@@ -509,6 +574,9 @@ const stairFlights:WalkSlope[]=[
  ...Object.values(southStairs).map(s=>({axis:'x' as const,center:s.z,width:s.depth-.25,lowerEnd:s.bottomX,upperEnd:s.topX,lowerFloor:s.lower,upperFloor:s.upper})),
  ...Object.values(T2_GATE_LINKS).map(link=>link.slope),
  ...terminalEscalators(t1,'T1'),...terminalEscalators(t2,'T2'),
+ ...[a12.terminalBank,a12.basementBank,a12.parkingBank].flatMap(bank=>bank.escalators),
+ ...a12.banks.flatMap(bank=>[...bank.escalators,bank.stairs]),
+ ...metro.platforms.flatMap(p=>[...p.escalators,p.stairs]),
 ];
 
 const t1LiftObstacles=[-.28,.28].map(offset=>expanded(t1.x,t1.z+t1.depth*offset,4.5,4.2,.28));
@@ -521,7 +589,7 @@ function surface(floor:number,walkAreas:readonly Rect[],obstacles:Rect[]):WalkSu
  const flightBodies=stairFlights.filter(s=>s.lowerFloor===floor||s.upperFloor===floor).map(s=>buildingRectEdges(slopeFootprint(s),WALK_EDGE_CLEARANCE));
  return {floor,walkAreas,bounds,obstacles:[...obstacles,...flightBodies]};
 }
-const t1ThirdFloorObstacles=[...t1Columns,...t1Planters,...t1TransferSecurity,...t1Immigration,...t1ArrivalArt,...t1ThirdFloorFeatures,
+const t1ThirdFloorObstacles=[...t1Columns,...t1Planters,...t1TransferSecurity,...t1DepartureProcessing,...t1Immigration,...t1ArrivalArt,...t1ThirdFloorFeatures,
  ...t1UpperServiceSupports(t1.x,t1.z,t1.width,t1.depth).map(p=>expanded(p.x,p.z,.46,.46,.25))];
 const t1FourthFloorAreas=[inside({...t1,width:t1LoungeSpineWidth+3,depth:t1LoungeDepth+4},1.5),...t1LoungeCenters.flatMap(z=>{
  const doorWidth=Math.min(9,t1LoungeWidth*.32);
@@ -532,13 +600,10 @@ const t2DeckAreas=[-1,1].flatMap(side=>{
  const layout=T2_OBSERVATION_DECK_LAYOUT,z=t2.z+side*t2.depth/2,half=layout.accessWidth*.24-.28,x=t2.x+layout.accessXOffset;
  return [inset(t2.x,z+side*layout.projection/2,t2DeckSpan,layout.projection,.3),{left:x-half,right:x+half,near:z-2.2,far:z+2.2}];
 });
-const t2B2Areas=[inside(t2),{
- left:t2B2WestEdge-t2B2MrtLink.length+.72,right:t2B2WestEdge+.8,
- near:t2.z+t2B2MrtLink.zOffset-t2B2MrtLink.width/2+.36,far:t2.z+t2B2MrtLink.zOffset+t2B2MrtLink.width/2-.36,
-}];
 const walkSurfaces:WalkSurface[]=[
- surface(T1_FLOOR_LEVELS[0],[inside(t1)],[...t1B1Obstacles,...t1LiftObstacles]),
- surface(T1_FLOOR_LEVELS[1],[inside(t1)],[...t1PublicFirstFloorObstacles,...t1LiftObstacles,...t1EscalatorOpenings(t1,1).map(r=>buildingRectEdges(r,.25))]),
+ surface(T1_FLOOR_LEVELS[0],[inside(t1)],[...t1B1Obstacles,...t1LiftObstacles,buildingRectEdges(a12.basementBank.opening,.23)]),
+ surface(T1_FLOOR_LEVELS[1],[inside(t1)],[...t1PublicFirstFloorObstacles,...t1LiftObstacles,
+  ...[...t1EscalatorOpenings(t1,1),a12.terminalBank.opening].map(r=>buildingRectEdges(r,.25))]),
  surface(T1_FLOOR_LEVELS[2],[inside(t1)],[...t1Columns,...t1UpperAtrium,...t1SecondFloorFeatures,...t1LiftObstacles,...t1EscalatorOpenings(t1,2).map(r=>buildingRectEdges(r,.25))]),
  surface(T1_FLOOR_LEVELS[3],[inside({...t1,width:t1.width*T1_PUBLIC_HALL.thirdFloorWidthRatio}),...aPassageWalkAreas,...southUpperWalkAreas,
   {...T1_B_DEPARTURE_LINK,left:T1_B_DEPARTURE_LINK.left+.32,right:T1_B_DEPARTURE_LINK.right-.32}],
@@ -546,8 +611,11 @@ const walkSurfaces:WalkSurface[]=[
  surface(T1_FLOOR_LEVELS[4],t1FourthFloorAreas,[...t1LoungeFurniture,...t1LoungeReception,...t1LoungeBuffets,...t1LiftObstacles,...t1EscalatorOpenings(t1,4).map(r=>buildingRectEdges(r,.25))]),
  ...T1_A_WAITING_ROOMS.map(room=>surface(T1_A_PASSENGER.loungeFloor,[{left:room.bounds.left+.6,right:room.bounds.right-.6,near:room.bounds.near+.6,far:room.bounds.far-.6}],t1LoungeObstacles(room))),
  ...gateConcourseSpots.filter(s=>['t1-b-gates','t2-c-gates','t2-d-gates'].includes(s.id)).map(s=>surface(s.floor,[s.bounds!],s.obstacles!)),
- surface(T2_FLOOR_LEVELS[0],t2B2Areas,[...t2B2Obstacles,t2B2RestroomFeature]),
- surface(T2_FLOOR_LEVELS[1],[inside(t2)],t2B2Columns),
+ surface(T1_METRO_CONCOURSE_FLOOR,[...a12WalkRooms,...a12WalkDoors],[...a12HallObstacles,...a12HallOpenings]),
+ surface(T1_METRO_PLATFORM_FLOOR,[a12PlatformBounds],[buildingRectEdges(a12.lift,.28)]),
+ surface(T1_METRO_PARKING_FLOOR,[a12ParkingBounds],[buildingRectEdges(a12.parkingBank.opening,.23)]),
+ surface(METRO_CONCOURSE_FLOOR,[inside(t2),metroGalleryBounds,metroHallBounds],[...t2B2Obstacles,t2B2RestroomFeature,...metroHallObstacles]),
+ ...metro.platforms.map(p=>surface(METRO_PLATFORM_FLOOR,[buildingRectEdges(p.bounds,-.37)],[buildingRectEdges(p.lift,.28)])),
  surface(T2_FLOOR_LEVELS[2],t2ArrivalWalkAreas,t2ArrivalFloorObstacles),
  surface(T2_FLOOR_LEVELS[3],[inside(t2)],[...t2Columns,...t2TransferServices,...t2PublicAmenities,...t2TransferSecurity,
   ...t2PublicArrivalVoids(t2).map(r=>buildingRectEdges(r,.25)),...t2ArrivalImmigration,expanded(t2.x-18,t2.z,.18,t2.depth-2.8,.25)]),
